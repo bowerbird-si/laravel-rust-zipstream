@@ -1,0 +1,13 @@
+{
+    "name": "bowerbird-si/laravel-rust-zipstream-conformance",
+    "description": "The PHP oracle for laravel-rust-zipstream's conformance fixtures.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": "^8.4",
+        "stechstudio/laravel-zipstream": "5.15.0"
+    },
+    "config": {
+        "sort-packages": true
+    }
+}
