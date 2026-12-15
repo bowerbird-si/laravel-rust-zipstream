@@ -1,26 +1,40 @@
-//! Rust port of stechstudio/laravel-zipstream: streaming ZIP and ZIP64 archive downloads.
+//! Laravel for Rust adapter for PHP's `stechstudio/laravel-zipstream`.
 //!
-//! Upstream: <https://github.com/stechstudio/laravel-zipstream>
-//!
-//! ```
-//! assert_eq!(laravel_rust_zipstream::version(), env!("CARGO_PKG_VERSION"));
+//! ```no_run
+//! # async fn example() -> Result<(), laravel_rust_zipstream::ZipStreamAdapterError> {
+//! use laravel_rust_zipstream::Zip;
+//! Zip::create(Some("reports"))
+//!     .add_raw("Quarterly report", "report.txt")?
+//!     .save_to(".")
+//!     .await?;
+//! # Ok(())
+//! # }
 //! ```
 #![forbid(unsafe_code)]
 #![deny(missing_docs)]
 
-/// The version of this crate.
-///
-/// ```
-/// assert!(!laravel_rust_zipstream::version().is_empty());
-/// ```
-pub fn version() -> &'static str {
-    env!("CARGO_PKG_VERSION")
-}
+mod builder;
+mod config;
+mod error;
+mod events;
+mod output;
+mod provider;
+mod remote;
+mod sources;
 
-#[cfg(test)]
-mod tests {
-    #[test]
-    fn version_is_set() {
-        assert_eq!(super::version(), env!("CARGO_PKG_VERSION"));
-    }
+pub use builder::{Zip, ZipBuilder};
+pub use config::{ConfigError, ZipStreamConfig};
+pub use error::ZipStreamAdapterError;
+pub use events::{ZipSizePredictionFailed, ZipStreamed, ZipStreaming};
+pub use laravel_rust_zipstream_core::*;
+pub use provider::ZipStreamServiceProvider;
+pub use remote::{RemoteFetchPolicy, is_public_ip, validate_remote_url};
+pub use sources::{
+    DiskSource, LocalSource, RawSource, RemoteSource, SourceFuture, SourceMatcher, SourceStream, ZipFactory,
+    ZipFile, ZipSource,
+};
+
+/// Returns the Rust package version.
+pub const fn version() -> &'static str {
+    env!("CARGO_PKG_VERSION")
 }

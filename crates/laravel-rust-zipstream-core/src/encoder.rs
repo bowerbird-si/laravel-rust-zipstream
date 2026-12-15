@@ -420,6 +420,15 @@ impl ZipArchiveEncoder {
 
     /// Completes the active entry, including PHP's optional data descriptor.
     pub fn finish_entry(&mut self, out: &mut Vec<u8>) -> Result<(), ZipStreamError> {
+        self.finish_entry_with_metadata(out).map(|_| ())
+    }
+
+    /// Completes the entry and returns the CRC and sizes, including in PHP's lax simulation mode.
+    /// This metadata can be used to replay the same payload with zero headers disabled.
+    pub fn finish_entry_with_metadata(
+        &mut self,
+        out: &mut Vec<u8>,
+    ) -> Result<PrecalculatedMeta, ZipStreamError> {
         if self.closed {
             return Err(ZipStreamError::AlreadyFinished);
         }
@@ -435,7 +444,11 @@ impl ZipArchiveEncoder {
         result
     }
 
-    fn finish_active(&mut self, entry: ActiveEntry, out: &mut Vec<u8>) -> Result<(), ZipStreamError> {
+    fn finish_active(
+        &mut self,
+        entry: ActiveEntry,
+        out: &mut Vec<u8>,
+    ) -> Result<PrecalculatedMeta, ZipStreamError> {
         let emit = !self.simulating();
         let before = entry.payload.compressed_size;
         entry.prepared.options.validate_exact(entry.payload.size())?;
@@ -466,7 +479,8 @@ impl ZipArchiveEncoder {
                 entry.local.descriptor(out, meta);
             }
         }
-        self.record_central(&header, &entry.local, meta)
+        self.record_central(&header, &entry.local, meta)?;
+        Ok(meta)
     }
 
     /// Writes a stored zero-length directory as in PHP's `ZipStream::addDirectory`.
@@ -590,18 +604,30 @@ impl ZipArchiveEncoder {
         &mut self,
         mut write: impl FnMut(&[u8]) -> std::io::Result<()>,
     ) -> Result<u64, ZipStreamError> {
+        let (total, records) = self.finish_chunks()?;
+        for record in records {
+            write(&record)?;
+        }
+        Ok(total)
+    }
+
+    /// Finishes PHP's `ZipStream::finish` and yields each central directory record and the end
+    /// record separately for streaming sinks.
+    pub fn finish_chunks(&mut self) -> Result<(u64, impl Iterator<Item = Vec<u8>> + use<>), ZipStreamError> {
         self.ensure_idle()?;
         self.closed = true;
         let end = self.end_records()?;
         let total = end.total()?;
-        if !self.simulating() {
+        let trailer = if self.simulating() {
+            None
+        } else {
             let mut trailer = Vec::new();
             end.emit(&mut trailer);
-            for record in self.central.drain(..) {
-                write(&record)?;
-            }
-            write(&trailer)?;
-        }
-        Ok(total)
+            Some(trailer)
+        };
+        Ok((
+            total,
+            std::mem::take(&mut self.central).into_iter().chain(trailer),
+        ))
     }
 }

@@ -2,6 +2,9 @@
 
 mod support;
 
+#[path = "support/compare.rs"]
+mod compare;
+
 use std::{cell::RefCell, io, rc::Rc, sync::OnceLock};
 
 use laravel_rust_zipstream_core::{
@@ -149,43 +152,7 @@ fn archive(input: &Value, expected: &Value) -> Result {
     }
     let bytes = output.0.borrow();
     assert_eq!(size, bytes.len() as u64);
-    compare_archive(&bytes, &expected["archive"])
-}
-
-fn compare_archive(bytes: &[u8], expected: &Value) -> Result {
-    let actual = support::inspect(bytes);
-    compare(&actual, expected, "archive", false);
-    let utf8_names = expected["entries"]
-        .as_array()
-        .is_some_and(|entries| entries.iter().any(|entry| !string(&entry["name"]).is_ascii()));
-    support::check_unzip(bytes, expected["entry_count"] == 0, utf8_names)?;
-    Ok(())
-}
-
-fn compare(actual: &Value, expected: &Value, location: &str, deflate: bool) {
-    match expected {
-        Value::Object(object) => {
-            let deflate = deflate || expected["compression_method"] == 8;
-            for (key, value) in object {
-                // Raw DEFLATE streams can differ in length across zlib and miniz.
-                // The inspector checks these lengths against each archive's own payload.
-                if deflate
-                    && (key == "compressed_size"
-                        || (key == "lfh_compressed_size" && expected["has_zero_header"] == false))
-                {
-                    continue;
-                }
-                compare(&actual[key], value, &format!("{location}.{key}"), deflate);
-            }
-        }
-        Value::Array(values) => {
-            assert_eq!(actual.as_array().map(Vec::len), Some(values.len()), "{location}");
-            for (index, value) in values.iter().enumerate() {
-                compare(&actual[index], value, &format!("{location}[{index}]"), deflate);
-            }
-        }
-        _ => assert_eq!(actual, expected, "{location}"),
-    }
+    Ok(compare::compare_archive(&bytes, &expected["archive"])?)
 }
 
 fn error(input: &Value, expected: &Value) -> Result {
@@ -451,7 +418,7 @@ fn builder_case(id: &str) -> Result {
         zip.add_file(&name, data, EntryOptions::default())?;
     }
     assert_eq!(Some(zip.finish()?), expected["exact_size"].as_u64());
-    compare_archive(&zip.into_inner(), &expected["archive"])
+    Ok(compare::compare_archive(&zip.into_inner(), &expected["archive"])?)
 }
 
 #[test]

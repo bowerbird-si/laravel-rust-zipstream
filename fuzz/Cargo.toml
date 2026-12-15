@@ -10,6 +10,7 @@ cargo-fuzz = true
 [dependencies]
 libfuzzer-sys = "0.4"
 laravel-rust-zipstream-core = { path = "../crates/laravel-rust-zipstream-core" }
+laravel-rust-zipstream = { path = "../crates/laravel-rust-zipstream" }
 
 [[bin]]
 name = "entry_name"
@@ -21,6 +22,13 @@ bench = false
 [[bin]]
 name = "http_headers"
 path = "fuzz_targets/http_headers.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "remote_url"
+path = "fuzz_targets/remote_url.rs"
 test = false
 doc = false
 bench = false

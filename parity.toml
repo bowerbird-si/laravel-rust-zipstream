@@ -34,7 +34,7 @@ count = 50
 source = "self"
 
 [parity]
-level = "partial"
+level = "full"
 verified = 2026-12-15
 
 # ---------------------------------------------------------------------------
@@ -249,32 +249,52 @@ reason = "Rejects path traversal segments ('.', '..'), NUL bytes, control charac
 [[ability]]
 id = "config.predict_size"
 upstream = "config('zipstream.predict_size') / ZIPSTREAM_PREDICT_SIZE (default true)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::config_default_predict_size",
+  "conformance/fixtures/config-defaults.json#config-default-predict-size",
+]
 
 [[ability]]
 id = "config.compression_method"
 upstream = "config('zipstream.compression_method') / ZIPSTREAM_COMPRESSION_METHOD (default 'store')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::config_default_compression_method",
+  "conformance/fixtures/config-defaults.json#config-default-compression-method",
+]
 
 [[ability]]
 id = "config.ascii_filenames"
 upstream = "config('zipstream.ascii_filenames') / ZIPSTREAM_ASCII_FILENAMES (default true)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::config_default_ascii_filenames",
+  "conformance/fixtures/config-defaults.json#config-default-ascii-filenames",
+]
 
 [[ability]]
 id = "config.conflict_strategy"
 upstream = "config('zipstream.conflict_strategy') / ZIPSTREAM_CONFLICT_STRATEGY (default 'skip')"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::config_default_conflict_strategy",
+  "conformance/fixtures/config-defaults.json#config-default-conflict-strategy",
+]
 
 [[ability]]
 id = "config.case_insensitive_conflicts"
 upstream = "config('zipstream.case_insensitive_conflicts') / ZIPSTREAM_CASE_INSENSITIVE_CONFLICTS (default true)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::config_default_case_insensitive_conflicts",
+  "conformance/fixtures/config-defaults.json#config-default-case-insensitive-conflicts",
+]
 
 # ---------------------------------------------------------------------------
 # Laravel wrapper builder, sources, responses, caching and events
@@ -283,111 +303,213 @@ core = true
 [[ability]]
 id = "builder.create_and_name"
 upstream = "Zip::create() / Builder::setName() / getOutputName() defaults to 'download.zip' and ensures '.zip' suffix"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_default_name",
+  "conformance/fixtures/laravel-builder.json#builder-default-name",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_name_adds_extension",
+  "conformance/fixtures/laravel-builder.json#builder-name-adds-extension",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_name_keeps_extension",
+  "conformance/fixtures/laravel-builder.json#builder-name-keeps-extension",
+]
 
 [[ability]]
 id = "builder.add_raw"
 upstream = "Builder::addRaw() / TempFile adds in-memory bytes and requires a zip path (FilenameMissingException)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_add_raw_and_local",
+  "conformance/fixtures/laravel-builder.json#builder-add-raw-and-local",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_add_raw_missing_filename",
+  "conformance/fixtures/laravel-builder.json#builder-add-raw-missing-filename",
+]
 
 [[ability]]
 id = "builder.add_local_file"
 upstream = "Builder::add() / LocalFile adds local files with default basename or custom zip path and optional allowed_roots containment"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_add_raw_and_local",
+  "conformance/fixtures/laravel-builder.json#builder-add-raw-and-local",
+  "crates/laravel-rust-zipstream/tests/security.rs::local_reads_and_outputs_obey_allowed_roots",
+]
 
 [[ability]]
 id = "builder.add_from_disk"
 upstream = "Builder::addFromDisk() streams files from Laravel Storage disks (local or S3)"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/adapter.rs::reads_and_tees_to_laravel_storage_disks",
+]
 
 [[ability]]
 id = "builder.add_remote_http"
 upstream = "Builder::add() / HttpFile fetches remote HTTP/HTTPS URLs and predicts size from Content-Length"
 status = "diverged"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/security.rs::remote_fetching_requires_opt_in",
+  "crates/laravel-rust-zipstream/tests/security.rs::remote_ip_special_ranges_are_blocked",
+  "crates/laravel-rust-zipstream/tests/security.rs::remote_url_checks_scheme_credentials_and_normalized_host",
+  "crates/laravel-rust-zipstream/tests/security.rs::remote_checks_dns_addresses_before_opening_stream",
+  "crates/laravel-rust-zipstream/src/remote.rs::rejects_dns_answers_with_any_non_public_address",
+  "crates/laravel-rust-zipstream/src/remote.rs::redirects_validate_relative_targets_and_apply_policy_again",
+  "crates/laravel-rust-zipstream/src/remote.rs::fetch_follows_valid_redirects_and_enforces_status_and_hop_limit",
+  "crates/laravel-rust-zipstream/src/remote.rs::rejects_announced_and_incremental_body_overages",
+]
 reason = "Remote HTTP/HTTPS fetching is disabled by default (ZIPSTREAM_ALLOW_REMOTE_FILES=false). When explicitly opted in, connections enforce SSRF IP blocklists, pinned DNS resolution, redirect re-validation, timeouts, and byte limits."
 
 [[ability]]
 id = "builder.add_directory_and_has"
 upstream = "Builder::addDirectory(), has(), getFiles(), getDirectories(), setComment(), getComment()"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_add_raw_and_local",
+  "conformance/fixtures/laravel-builder.json#builder-add-raw-and-local",
+]
 
 [[ability]]
 id = "builder.conflict_resolution"
 upstream = "Queue conflict strategies: 'skip', 'replace', 'rename' (_1, _2...) with case-insensitive or case-sensitive matching"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_conflict_skip_case_insensitive",
+  "conformance/fixtures/laravel-builder.json#builder-conflict-skip-case-insensitive",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_conflict_skip_case_sensitive",
+  "conformance/fixtures/laravel-builder.json#builder-conflict-skip-case-sensitive",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_conflict_replace",
+  "conformance/fixtures/laravel-builder.json#builder-conflict-replace",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_conflict_rename",
+  "conformance/fixtures/laravel-builder.json#builder-conflict-rename",
+]
 
 [[ability]]
 id = "builder.ascii_filename_transliteration"
 upstream = "File::getZipPath() collapses duplicate slashes, strips leading '/', and transliterates non-ASCII characters when ascii_filenames is true"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_ascii_filenames_true",
+  "conformance/fixtures/laravel-builder.json#builder-ascii-filenames-true",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_ascii_filenames_false",
+  "conformance/fixtures/laravel-builder.json#builder-ascii-filenames-false",
+]
 
 [[ability]]
 id = "builder.size_prediction"
 upstream = "Builder::canPredictZipSize() predicts exact Content-Length when predict_size is true, compression is store, and all files have known sizes"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_predict_size_store",
+  "conformance/fixtures/laravel-builder.json#builder-predict-size-store",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_predict_size_deflate_disabled",
+  "conformance/fixtures/laravel-builder.json#builder-predict-size-deflate-disabled",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_predict_size_off",
+  "conformance/fixtures/laravel-builder.json#builder-predict-size-off",
+]
 
 [[ability]]
 id = "builder.streamed_response"
 upstream = "Builder::response() / toResponse() returns a streamed HTTP download response with Content-Disposition and predicted Content-Length"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/adapter.rs::provider_streams_download_with_headers_and_events",
+]
 
 [[ability]]
 id = "builder.save_to_and_disk"
 upstream = "Builder::saveTo() / saveToDisk() writes the archive directly to a local directory or Laravel Storage disk"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_save_to_and_cache",
+  "conformance/fixtures/laravel-builder.json#builder-save-to-and-cache",
+  "crates/laravel-rust-zipstream/tests/adapter.rs::reads_and_tees_to_laravel_storage_disks",
+]
 
 [[ability]]
 id = "builder.cache_and_cache_to_disk"
 upstream = "Builder::cache() / cacheToDisk() tees the archive stream to a cache file or disk while streaming"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_save_to_and_cache",
+  "conformance/fixtures/laravel-builder.json#builder-save-to-and-cache",
+  "crates/laravel-rust-zipstream/tests/adapter.rs::reads_and_tees_to_laravel_storage_disks",
+  "crates/laravel-rust-zipstream/tests/security.rs::failed_save_preserves_previous_files_and_never_completes_callback",
+]
 
 [[ability]]
 id = "builder.meta_fingerprint_and_then"
 upstream = "Builder::setMeta(), getMeta(), getFingerprint(), getFinalSize(), and then() post-processing callback"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_meta_comment_fingerprint",
+  "conformance/fixtures/laravel-builder.json#builder-meta-comment-fingerprint",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_save_to_and_cache",
+  "conformance/fixtures/laravel-builder.json#builder-save-to-and-cache",
+]
 
 [[ability]]
 id = "builder.file_options_and_filesize"
 upstream = "File::setFilesize(), setComment(), and per-file compression method override"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-zipstream/tests/adapter.rs::per_file_options_and_nonzero_headers",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_add_raw_and_local",
+  "conformance/fixtures/laravel-builder.json#builder-add-raw-and-local",
+]
 
 [[ability]]
 id = "builder.custom_file_sources"
 upstream = "Zip::extend() / Factory::extend() / FileContract supports custom user-defined file sources"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-zipstream/tests/adapter.rs::custom_factory_and_prediction_failure_event",
+]
 
 [[ability]]
 id = "events.streaming_and_streamed"
 upstream = "ZipStreaming, ZipStreamed, and ZipSizePredictionFailed events"
-status = "planned"
+status = "covered"
 core = false
+tests = [
+  "crates/laravel-rust-zipstream/tests/adapter.rs::provider_streams_download_with_headers_and_events",
+  "crates/laravel-rust-zipstream/tests/adapter.rs::custom_factory_and_prediction_failure_event",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_save_to_and_cache",
+  "conformance/fixtures/laravel-builder.json#builder-save-to-and-cache",
+]
 
 [[ability]]
 id = "provider.service_provider"
 upstream = "ZipStreamServiceProvider registers typed ZipStreamConfig and factory in the Laravel application"
-status = "planned"
+status = "covered"
 core = true
+tests = [
+  "crates/laravel-rust-zipstream/tests/adapter.rs::provider_streams_download_with_headers_and_events",
+  "crates/laravel-rust-zipstream/tests/adapter.rs::provider_rejects_malformed_environment_values",
+]
 
 [[ability]]
 id = "source.standalone_s3_uri"
 upstream = "S3File standalone 's3://bucket/key' URI handling via aws/aws-sdk-php stream wrapper"
 status = "diverged"
 core = false
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::config_defaults_for_omitted_php_features",
+  "conformance/fixtures/config-defaults.json#config-default-aws-anonymous-client",
+]
 reason = "Use Builder::add_from_disk(), save_to_disk(), and cache_to_disk() with a laravel::storage::Disk configured on S3 instead of bundling a separate AWS SDK stream wrapper."
 
 [[ability]]
@@ -395,4 +517,9 @@ id = "handoff.external_server_and_commands"
 upstream = "Builder::handoff(), Handoff drivers (local/service), callback route, ZipHandedOff/ZipHandoffComplete events, and zipstream:install/serve/reload/status/handoff-check Artisan commands"
 status = "diverged"
 core = false
+tests = [
+  "crates/laravel-rust-zipstream/tests/conformance.rs::config_defaults_for_omitted_php_features",
+  "conformance/fixtures/config-defaults.json#config-default-handoff-enabled",
+  "conformance/fixtures/config-defaults.json#config-default-handoff-driver",
+]
 reason = "Laravel for Rust streams archives asynchronously in-process with bounded memory on Tokio without blocking a PHP-FPM worker pool, so offloading to an external Go sidecar daemon or Cloudflare Worker is omitted."
