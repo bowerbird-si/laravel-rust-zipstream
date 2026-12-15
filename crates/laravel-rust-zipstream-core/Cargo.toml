@@ -1,0 +1,33 @@
+[package]
+name = "laravel-rust-zipstream-core"
+description = "Rust port of stechstudio/laravel-zipstream and maennchen/zipstream-php: framework-free streaming ZIP and ZIP64 archive engine. Community package, not affiliated with Laravel."
+documentation = "https://docs.rs/laravel-rust-zipstream-core"
+readme = "README.md"
+keywords = ["laravel", "zip", "zipstream", "laravel-zipstream", "maennchen"]
+categories = ["compression", "web-programming"]
+include = ["src/**", "README.md", "LICENSE", "NOTICE", "Cargo.toml"]
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+homepage.workspace = true
+authors.workspace = true
+
+[dependencies]
+crc32fast.workspace = true
+deunicode.workspace = true
+flate2.workspace = true
+thiserror.workspace = true
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", features = ["fs"] }
+
+[dev-dependencies]
+serde = { version = "1", features = ["derive"] }
+serde_json = "1.0.157"
+sha2 = "0.11"
+tempfile = "3"
+
+[lints]
+workspace = true

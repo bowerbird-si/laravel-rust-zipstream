@@ -5,37 +5,394 @@ schema = 1
 [upstream]
 package = "stechstudio/laravel-zipstream"
 version = "5.15.0"
-commit = "d8830a5d9b066839a02a5c78982e58ac9cc57cb8"     # the full commit SHA of that release
+commit = "d8830a5d9b066839a02a5c78982e58ac9cc57cb8"
 license = "MIT"
 url = "https://github.com/stechstudio/laravel-zipstream"
 
 [environment]
 # The normative PHP environment, pinned by digest. Fixtures generated elsewhere are not committed.
-image = "dunglas/frankenphp:1.13.1-php8.4-bookworm@sha256:433c1d21d37e256069cd65fbb475cc0d2f75240e49a20584712bbe155b033814"
-php = "8.4"
+image = "dunglas/frankenphp:1.13.1-php8.5-bookworm@sha256:0e36938ef0ec00d872c1cbadecf3fdcea15e445b9d86e0f2fc8ab07ed17686de"
+php = "8.5"
 
 [environment.packages]
+"illuminate/config" = "v13.46.0"
+"illuminate/container" = "v13.46.0"
+"illuminate/events" = "v13.46.0"
+"illuminate/filesystem" = "v13.46.0"
+"illuminate/support" = "v13.46.0"
+"maennchen/zipstream-php" = "3.2.2"
 "stechstudio/laravel-zipstream" = "5.15.0"
+"symfony/http-foundation" = "v8.2.1"
 
 [regenerate]
-setup = "install-php-extensions @composer >/dev/null"
+setup = "install-php-extensions zip @composer >/dev/null"
 command = "conformance/generate.sh"
 outputs = ["conformance/fixtures"]
 
 [fixtures]
-count = 0
+count = 50
 source = "self"
 
 [parity]
 level = "partial"
 verified = 2026-12-15
 
-# One row per upstream ability, all `planned` at first. Mark at least one row core = true.
-# A covered ability names specific tests or cases, for example:
-# tests = ["tests/limit.rs::multibyte_ellipsis", "conformance/cases/str.json#limit-multibyte"]
-# See the php-parity skill.
+# ---------------------------------------------------------------------------
+# Core ZIP/ZIP64 streaming engine (maennchen/zipstream-php 3.2.2)
+# ---------------------------------------------------------------------------
+
 [[ability]]
-id = "example"
-upstream = "Replace with the first ability of stechstudio/laravel-zipstream"
+id = "core.empty_archive"
+upstream = "ZipStream::finish() produces a valid empty ZIP archive with EOCD"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::empty_archive",
+  "conformance/cases/zipstream-core.json#core-empty-archive",
+]
+
+[[ability]]
+id = "core.add_file_store"
+upstream = "ZipStream::addFile() streams uncompressed (STORE) entries with CRC32 and sizes"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::single_store_zero_header",
+  "conformance/cases/zipstream-core.json#core-single-store-zero-header",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::single_store_no_zip64",
+  "conformance/cases/zipstream-core.json#core-single-store-no-zip64",
+]
+
+[[ability]]
+id = "core.add_file_deflate"
+upstream = "ZipStream::addFile() streams raw DEFLATE entries with configurable deflate level (0..=9, default 6)"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::single_deflate_default",
+  "conformance/cases/zipstream-core.json#core-single-deflate-default",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::deflate_levels",
+  "conformance/cases/zipstream-core.json#core-deflate-levels",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::empty_file_entries",
+  "conformance/cases/zipstream-core.json#core-empty-file-entries",
+]
+
+[[ability]]
+id = "core.zero_header_data_descriptor"
+upstream = "ZipStream defaultEnableZeroHeader / per-entry enableZeroHeader emits bit-3 flag and 32-bit or ZIP64 data descriptor"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::single_store_zero_header",
+  "conformance/cases/zipstream-core.json#core-single-store-zero-header",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::single_store_no_zip64",
+  "conformance/cases/zipstream-core.json#core-single-store-no-zip64",
+]
+
+[[ability]]
+id = "core.precalculated_header"
+upstream = "ZipStream enableZeroHeader = false writes CRC32 and sizes in the local file header without a data descriptor"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::single_store_no_zero_header",
+  "conformance/cases/zipstream-core.json#core-single-store-no-zero-header",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::single_deflate_no_zero_header",
+  "conformance/cases/zipstream-core.json#core-single-deflate-no-zero-header",
+]
+
+[[ability]]
+id = "core.zip64_support"
+upstream = "ZipStream enableZip64 emits ZIP64 extra fields, 64-bit data descriptors, ZIP64 EOCD + Locator, and throws OverflowException when disabled and limits are exceeded"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::single_store_zero_header",
+  "conformance/cases/zipstream-core.json#core-single-store-zero-header",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::zip64_size_and_offset_prediction",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::zip64_entry_count_threshold",
+  "crates/laravel-rust-zipstream-core/src/format.rs::zip64_entry_records_encode_large_sizes_and_offset",
+  "crates/laravel-rust-zipstream-core/src/format.rs::zip64_end_records_encode_large_central_directory",
+]
+
+[[ability]]
+id = "core.add_directory"
+upstream = "ZipStream::addDirectory() appends trailing '/' and writes a stored zero-length directory entry"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::multiple_files_and_directories",
+  "conformance/cases/zipstream-core.json#core-multiple-files-and-directories",
+]
+
+[[ability]]
+id = "core.add_file_from_path"
+upstream = "ZipStream::addFileFromPath() streams a local file from disk and rejects missing or unreadable files"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::add_file_from_path",
+  "conformance/cases/zipstream-core.json#core-add-file-from-path",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::add_file_from_path_missing",
+  "conformance/cases/zipstream-core.json#core-add-file-from-path-missing",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::rejects_special_local_files",
+]
+
+[[ability]]
+id = "core.add_file_from_stream"
+upstream = "ZipStream::addFileFromStream() / addFileFromCallback() streams arbitrary reader or callback sources"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::add_file_from_stream",
+  "conformance/cases/zipstream-core.json#core-add-file-from-stream",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::callbacks_replay_after_simulation",
+]
+
+[[ability]]
+id = "core.utf8_efs_and_comments"
+upstream = "ZipStream sets EFS flag (bit 11), 0x5653 extra field, per-entry comments, and archive-level EOCD comment"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::utf8_filename_and_comment",
+  "conformance/cases/zipstream-core.json#core-utf8-filename-and-comment",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::multiple_files_and_directories",
+  "conformance/cases/zipstream-core.json#core-multiple-files-and-directories",
+]
+
+[[ability]]
+id = "core.dos_timestamp"
+upstream = "ZipStream Time::dateTimeToDosTime() encodes UTC timestamps to MS-DOS date/time and rejects dates before 1980-01-01"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::dos_time_minimum",
+  "conformance/cases/zipstream-core.json#core-dos-time-minimum",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::dos_time_odd_second",
+  "conformance/cases/zipstream-core.json#core-dos-time-odd-second",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::dos_time_overflow",
+  "conformance/cases/zipstream-core.json#core-dos-time-overflow",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::rejects_dos_upper_bound_and_invalid_dates",
+]
+
+[[ability]]
+id = "core.max_size_and_exact_size"
+upstream = "ZipStream maxSize truncates reads and exactSize enforces exact byte count (FileSizeIncorrectException on mismatch)"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::max_size_truncation",
+  "conformance/cases/zipstream-core.json#core-max-size-truncation",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::exact_size_match",
+  "conformance/cases/zipstream-core.json#core-exact-size-match",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::exact_size_mismatch",
+  "conformance/cases/zipstream-core.json#core-exact-size-mismatch",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::exact_size_caps_reader_and_short_source_aborts",
+]
+
+[[ability]]
+id = "core.simulation_modes"
+upstream = "ZipStream OperationMode::SIMULATE_STRICT / SIMULATE_LAX and executeSimulation() predict exact archive byte length"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::simulate_strict_store",
+  "conformance/cases/zipstream-core.json#core-simulate-strict-store",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::simulate_strict_unknown_fails",
+  "conformance/cases/zipstream-core.json#core-simulate-strict-unknown-fails",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::simulate_lax_deflate",
+  "conformance/cases/zipstream-core.json#core-simulate-lax-deflate",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::callbacks_replay_after_simulation",
+]
+
+[[ability]]
+id = "core.http_headers"
+upstream = "ZipStream HTTP headers: Content-Type, RFC 5987 Content-Disposition filename sanitization, Pragma, Cache-Control, Content-Transfer-Encoding"
+status = "covered"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::http_headers_default",
+  "conformance/cases/zipstream-core.json#core-http-headers-default",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::http_headers_special_chars",
+  "conformance/cases/zipstream-core.json#core-http-headers-special-chars",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::sanitizes_http_filename_and_rejects_control_in_headers",
+]
+
+[[ability]]
+id = "core.finish_lifecycle"
+upstream = "ZipStream rejects further writes or duplicate finish() calls after finishing"
+status = "covered"
+core = false
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::finish_twice_fails",
+  "conformance/cases/zipstream-core.json#core-finish-twice-fails",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::enforces_count_size_comment_and_buffer_limits",
+]
+
+[[ability]]
+id = "core.entry_name_sanitization"
+upstream = "ZipStream File::filterFilename() strips leading slashes and replaces Windows-illegal characters"
+status = "diverged"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::filename_filter_leading_slashes",
+  "conformance/cases/zipstream-core.json#core-filename-filter-leading-slashes",
+  "crates/laravel-rust-zipstream-core/tests/security.rs::rejects_unsafe_paths",
+]
+reason = "Rejects path traversal segments ('.', '..'), NUL bytes, control characters, backslashes, Windows drive prefixes, empty names, and Windows-illegal characters instead of silently allowing traversal paths."
+
+# ---------------------------------------------------------------------------
+# Laravel wrapper configuration (stechstudio/laravel-zipstream 5.15.0)
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "config.predict_size"
+upstream = "config('zipstream.predict_size') / ZIPSTREAM_PREDICT_SIZE (default true)"
 status = "planned"
 core = true
+
+[[ability]]
+id = "config.compression_method"
+upstream = "config('zipstream.compression_method') / ZIPSTREAM_COMPRESSION_METHOD (default 'store')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "config.ascii_filenames"
+upstream = "config('zipstream.ascii_filenames') / ZIPSTREAM_ASCII_FILENAMES (default true)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "config.conflict_strategy"
+upstream = "config('zipstream.conflict_strategy') / ZIPSTREAM_CONFLICT_STRATEGY (default 'skip')"
+status = "planned"
+core = true
+
+[[ability]]
+id = "config.case_insensitive_conflicts"
+upstream = "config('zipstream.case_insensitive_conflicts') / ZIPSTREAM_CASE_INSENSITIVE_CONFLICTS (default true)"
+status = "planned"
+core = true
+
+# ---------------------------------------------------------------------------
+# Laravel wrapper builder, sources, responses, caching and events
+# ---------------------------------------------------------------------------
+
+[[ability]]
+id = "builder.create_and_name"
+upstream = "Zip::create() / Builder::setName() / getOutputName() defaults to 'download.zip' and ensures '.zip' suffix"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.add_raw"
+upstream = "Builder::addRaw() / TempFile adds in-memory bytes and requires a zip path (FilenameMissingException)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.add_local_file"
+upstream = "Builder::add() / LocalFile adds local files with default basename or custom zip path and optional allowed_roots containment"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.add_from_disk"
+upstream = "Builder::addFromDisk() streams files from Laravel Storage disks (local or S3)"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.add_remote_http"
+upstream = "Builder::add() / HttpFile fetches remote HTTP/HTTPS URLs and predicts size from Content-Length"
+status = "diverged"
+core = true
+reason = "Remote HTTP/HTTPS fetching is disabled by default (ZIPSTREAM_ALLOW_REMOTE_FILES=false). When explicitly opted in, connections enforce SSRF IP blocklists, pinned DNS resolution, redirect re-validation, timeouts, and byte limits."
+
+[[ability]]
+id = "builder.add_directory_and_has"
+upstream = "Builder::addDirectory(), has(), getFiles(), getDirectories(), setComment(), getComment()"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.conflict_resolution"
+upstream = "Queue conflict strategies: 'skip', 'replace', 'rename' (_1, _2...) with case-insensitive or case-sensitive matching"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.ascii_filename_transliteration"
+upstream = "File::getZipPath() collapses duplicate slashes, strips leading '/', and transliterates non-ASCII characters when ascii_filenames is true"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.size_prediction"
+upstream = "Builder::canPredictZipSize() predicts exact Content-Length when predict_size is true, compression is store, and all files have known sizes"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.streamed_response"
+upstream = "Builder::response() / toResponse() returns a streamed HTTP download response with Content-Disposition and predicted Content-Length"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.save_to_and_disk"
+upstream = "Builder::saveTo() / saveToDisk() writes the archive directly to a local directory or Laravel Storage disk"
+status = "planned"
+core = true
+
+[[ability]]
+id = "builder.cache_and_cache_to_disk"
+upstream = "Builder::cache() / cacheToDisk() tees the archive stream to a cache file or disk while streaming"
+status = "planned"
+core = false
+
+[[ability]]
+id = "builder.meta_fingerprint_and_then"
+upstream = "Builder::setMeta(), getMeta(), getFingerprint(), getFinalSize(), and then() post-processing callback"
+status = "planned"
+core = false
+
+[[ability]]
+id = "builder.file_options_and_filesize"
+upstream = "File::setFilesize(), setComment(), and per-file compression method override"
+status = "planned"
+core = false
+
+[[ability]]
+id = "builder.custom_file_sources"
+upstream = "Zip::extend() / Factory::extend() / FileContract supports custom user-defined file sources"
+status = "planned"
+core = false
+
+[[ability]]
+id = "events.streaming_and_streamed"
+upstream = "ZipStreaming, ZipStreamed, and ZipSizePredictionFailed events"
+status = "planned"
+core = false
+
+[[ability]]
+id = "provider.service_provider"
+upstream = "ZipStreamServiceProvider registers typed ZipStreamConfig and factory in the Laravel application"
+status = "planned"
+core = true
+
+[[ability]]
+id = "source.standalone_s3_uri"
+upstream = "S3File standalone 's3://bucket/key' URI handling via aws/aws-sdk-php stream wrapper"
+status = "diverged"
+core = false
+reason = "Use Builder::add_from_disk(), save_to_disk(), and cache_to_disk() with a laravel::storage::Disk configured on S3 instead of bundling a separate AWS SDK stream wrapper."
+
+[[ability]]
+id = "handoff.external_server_and_commands"
+upstream = "Builder::handoff(), Handoff drivers (local/service), callback route, ZipHandedOff/ZipHandoffComplete events, and zipstream:install/serve/reload/status/handoff-check Artisan commands"
+status = "diverged"
+core = false
+reason = "Laravel for Rust streams archives asynchronously in-process with bounded memory on Tokio without blocking a PHP-FPM worker pool, so offloading to an external Go sidecar daemon or Cloudflare Worker is omitted."

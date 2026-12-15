@@ -1,0 +1,439 @@
+{
+    "schema": 1,
+    "fixed_timestamp": "2026-01-15T12:30:44Z",
+    "cases": [
+        {
+            "id": "core-empty-archive",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "deflate",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": []
+        },
+        {
+            "id": "core-single-store-zero-header",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "hello.txt",
+                    "data": "Hello, ZipStream world!\n",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-single-store-no-zero-header",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": false
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "hello.txt",
+                    "data": "Hello, ZipStream world!\n",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-single-store-no-zip64",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": false,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "hello.txt",
+                    "data": "Hello, ZipStream world!\n",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-single-deflate-default",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "deflate",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "notes.txt",
+                    "data": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog.\n",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-single-deflate-no-zero-header",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "deflate",
+                "default_deflate_level": 6,
+                "enable_zip64": false,
+                "default_enable_zero_header": false
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "notes.txt",
+                    "data": "The quick brown fox jumps over the lazy dog. The quick brown fox jumps over the lazy dog.\n",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-deflate-levels",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "deflate",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "level0.txt",
+                    "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "deflate_level": 0,
+                    "timestamp": "2026-01-15T12:30:44Z"
+                },
+                {
+                    "type": "file",
+                    "name": "level1.txt",
+                    "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "deflate_level": 1,
+                    "timestamp": "2026-01-15T12:30:44Z"
+                },
+                {
+                    "type": "file",
+                    "name": "level9.txt",
+                    "data": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA",
+                    "deflate_level": 9,
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-multiple-files-and-directories",
+            "kind": "archive",
+            "options": {
+                "comment": "Archive level comment",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "directory",
+                    "name": "docs",
+                    "comment": "Docs directory",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                },
+                {
+                    "type": "directory",
+                    "name": "empty/",
+                    "comment": "",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                },
+                {
+                    "type": "file",
+                    "name": "docs/readme.txt",
+                    "data": "Readme content",
+                    "comment": "Readme file comment",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                },
+                {
+                    "type": "file",
+                    "name": "docs/compressed.txt",
+                    "data": "Compressed payload repeated repeated repeated repeated",
+                    "compression_method": "deflate",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-utf8-filename-and-comment",
+            "kind": "archive",
+            "options": {
+                "comment": "Café archive",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "café/über-naïve.txt",
+                    "data": "UTF-8 payload: résumé",
+                    "comment": "Commentaire été",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-empty-file-entries",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "empty-store.txt",
+                    "data": "",
+                    "compression_method": "store",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                },
+                {
+                    "type": "file",
+                    "name": "empty-deflate.txt",
+                    "data": "",
+                    "compression_method": "deflate",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-dos-time-minimum",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": false,
+                "default_enable_zero_header": false
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "epoch.txt",
+                    "data": "1980",
+                    "timestamp": "1980-01-01T00:00:00Z"
+                }
+            ]
+        },
+        {
+            "id": "core-dos-time-odd-second",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": false,
+                "default_enable_zero_header": false
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "odd.txt",
+                    "data": "odd-second",
+                    "timestamp": "2026-06-15T23:59:59Z"
+                }
+            ]
+        },
+        {
+            "id": "core-dos-time-overflow",
+            "kind": "error",
+            "scenario": "dos_time_overflow",
+            "timestamp": "1979-12-31T23:59:59Z"
+        },
+        {
+            "id": "core-max-size-truncation",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "truncated.txt",
+                    "data": "0123456789abcdef",
+                    "max_size": 5,
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-exact-size-match",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "exact.txt",
+                    "data": "exact-bytes",
+                    "exact_size": 11,
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-exact-size-mismatch",
+            "kind": "error",
+            "scenario": "exact_size_mismatch",
+            "data": "short",
+            "exact_size": 20
+        },
+        {
+            "id": "core-simulate-strict-store",
+            "kind": "simulate",
+            "mode": "strict",
+            "options": {
+                "comment": "Simulated archive",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "a.txt",
+                    "data": "Alpha content",
+                    "exact_size": 13,
+                    "timestamp": "2026-01-15T12:30:44Z"
+                },
+                {
+                    "type": "file",
+                    "name": "sub/b.bin",
+                    "data": "Beta binary payload 0123456789",
+                    "exact_size": 30,
+                    "timestamp": "2026-01-15T12:30:44Z"
+                },
+                {
+                    "type": "directory",
+                    "name": "empty-dir/",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-simulate-strict-unknown-fails",
+            "kind": "error",
+            "scenario": "simulate_strict_unknown"
+        },
+        {
+            "id": "core-simulate-lax-deflate",
+            "kind": "simulate",
+            "mode": "lax",
+            "options": {
+                "comment": "",
+                "default_compression_method": "deflate",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "lax.txt",
+                    "data": "Repeatable text repeatable text repeatable text repeatable text",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-http-headers-default",
+            "kind": "http_headers",
+            "output_name": "report.zip",
+            "content_disposition": "attachment",
+            "content_type": "application/x-zip"
+        },
+        {
+            "id": "core-http-headers-special-chars",
+            "kind": "http_headers",
+            "output_name": "café \"q\";\r\nname.zip",
+            "content_disposition": "attachment",
+            "content_type": "application/x-zip"
+        },
+        {
+            "id": "core-filename-filter-leading-slashes",
+            "kind": "archive",
+            "options": {
+                "comment": "",
+                "default_compression_method": "store",
+                "default_deflate_level": 6,
+                "enable_zip64": true,
+                "default_enable_zero_header": true
+            },
+            "entries": [
+                {
+                    "type": "file",
+                    "name": "///nested/file.txt",
+                    "data": "stripped-leading-slashes",
+                    "timestamp": "2026-01-15T12:30:44Z"
+                }
+            ]
+        },
+        {
+            "id": "core-add-file-from-path",
+            "kind": "from_path",
+            "name": "from-disk.txt",
+            "data": "Loaded from local disk path\n",
+            "timestamp": "2026-01-15T12:30:44Z"
+        },
+        {
+            "id": "core-add-file-from-path-missing",
+            "kind": "error",
+            "scenario": "file_not_found"
+        },
+        {
+            "id": "core-add-file-from-stream",
+            "kind": "from_stream",
+            "name": "streamed.txt",
+            "data": "Loaded from open stream resource\n",
+            "timestamp": "2026-01-15T12:30:44Z"
+        },
+        {
+            "id": "core-finish-twice-fails",
+            "kind": "error",
+            "scenario": "finish_twice"
+        }
+    ]
+}

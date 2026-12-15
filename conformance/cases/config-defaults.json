@@ -1,0 +1,37 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "config-default-predict-size",
+            "key": "predict_size"
+        },
+        {
+            "id": "config-default-compression-method",
+            "key": "compression_method"
+        },
+        {
+            "id": "config-default-ascii-filenames",
+            "key": "ascii_filenames"
+        },
+        {
+            "id": "config-default-conflict-strategy",
+            "key": "conflict_strategy"
+        },
+        {
+            "id": "config-default-case-insensitive-conflicts",
+            "key": "case_insensitive_conflicts"
+        },
+        {
+            "id": "config-default-aws-anonymous-client",
+            "key": "aws_anonymous_client"
+        },
+        {
+            "id": "config-default-handoff-enabled",
+            "key": "handoff.enabled"
+        },
+        {
+            "id": "config-default-handoff-driver",
+            "key": "handoff.driver"
+        }
+    ]
+}

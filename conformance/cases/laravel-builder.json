@@ -1,0 +1,205 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "builder-default-name",
+            "kind": "name",
+            "input": null
+        },
+        {
+            "id": "builder-name-adds-extension",
+            "kind": "name",
+            "input": "invoices"
+        },
+        {
+            "id": "builder-name-keeps-extension",
+            "kind": "name",
+            "input": "invoices.zip"
+        },
+        {
+            "id": "builder-add-raw-and-local",
+            "kind": "build",
+            "config": {
+                "predict_size": true,
+                "compression_method": "store",
+                "ascii_filenames": true,
+                "conflict_strategy": "skip",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "bundle.zip",
+            "comment": "Bundle comment",
+            "directories": ["empty-folder"],
+            "items": [
+                { "kind": "raw", "data": "Raw text body", "zip_path": "raw.txt", "comment": "Raw entry comment" },
+                { "kind": "local", "filename": "sample.txt", "data": "Local disk body", "zip_path": null },
+                { "kind": "local", "filename": "report.csv", "data": "a,b\n1,2\n", "zip_path": "reports/q1.csv" }
+            ]
+        },
+        {
+            "id": "builder-add-raw-missing-filename",
+            "kind": "error",
+            "scenario": "raw_missing_filename"
+        },
+        {
+            "id": "builder-conflict-skip-case-insensitive",
+            "kind": "build",
+            "config": {
+                "predict_size": true,
+                "compression_method": "store",
+                "ascii_filenames": true,
+                "conflict_strategy": "skip",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "skip.zip",
+            "items": [
+                { "kind": "raw", "data": "first", "zip_path": "Report.txt" },
+                { "kind": "raw", "data": "second", "zip_path": "report.TXT" }
+            ]
+        },
+        {
+            "id": "builder-conflict-skip-case-sensitive",
+            "kind": "build",
+            "config": {
+                "predict_size": true,
+                "compression_method": "store",
+                "ascii_filenames": true,
+                "conflict_strategy": "skip",
+                "case_insensitive_conflicts": false
+            },
+            "output_name": "skip-cs.zip",
+            "items": [
+                { "kind": "raw", "data": "first", "zip_path": "Report.txt" },
+                { "kind": "raw", "data": "second", "zip_path": "report.TXT" }
+            ]
+        },
+        {
+            "id": "builder-conflict-replace",
+            "kind": "build",
+            "config": {
+                "predict_size": true,
+                "compression_method": "store",
+                "ascii_filenames": true,
+                "conflict_strategy": "replace",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "replace.zip",
+            "items": [
+                { "kind": "raw", "data": "first", "zip_path": "file.txt" },
+                { "kind": "raw", "data": "second-wins", "zip_path": "FILE.txt" }
+            ]
+        },
+        {
+            "id": "builder-conflict-rename",
+            "kind": "build",
+            "config": {
+                "predict_size": true,
+                "compression_method": "store",
+                "ascii_filenames": true,
+                "conflict_strategy": "rename",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "rename.zip",
+            "items": [
+                { "kind": "raw", "data": "one", "zip_path": "docs/file.txt" },
+                { "kind": "raw", "data": "two", "zip_path": "docs/FILE.txt" },
+                { "kind": "raw", "data": "three", "zip_path": "docs/file.txt" },
+                { "kind": "raw", "data": "r1", "zip_path": "README" },
+                { "kind": "raw", "data": "r2", "zip_path": "readme" }
+            ]
+        },
+        {
+            "id": "builder-ascii-filenames-true",
+            "kind": "build",
+            "config": {
+                "predict_size": true,
+                "compression_method": "store",
+                "ascii_filenames": true,
+                "conflict_strategy": "skip",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "ascii.zip",
+            "items": [
+                { "kind": "raw", "data": "a", "zip_path": "//café//naïve.txt" }
+            ]
+        },
+        {
+            "id": "builder-ascii-filenames-false",
+            "kind": "build",
+            "config": {
+                "predict_size": true,
+                "compression_method": "store",
+                "ascii_filenames": false,
+                "conflict_strategy": "skip",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "utf8.zip",
+            "items": [
+                { "kind": "raw", "data": "a", "zip_path": "//café//naïve.txt" }
+            ]
+        },
+        {
+            "id": "builder-predict-size-store",
+            "kind": "predict",
+            "config": {
+                "predict_size": true,
+                "compression_method": "store",
+                "ascii_filenames": true,
+                "conflict_strategy": "skip",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "predicted.zip",
+            "items": [
+                { "kind": "raw", "data": "Predictable content 12345", "zip_path": "a.txt" }
+            ]
+        },
+        {
+            "id": "builder-predict-size-deflate-disabled",
+            "kind": "predict",
+            "config": {
+                "predict_size": true,
+                "compression_method": "deflate",
+                "ascii_filenames": true,
+                "conflict_strategy": "skip",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "deflated.zip",
+            "items": [
+                { "kind": "raw", "data": "Deflated content repeated repeated repeated", "zip_path": "a.txt" }
+            ]
+        },
+        {
+            "id": "builder-predict-size-off",
+            "kind": "predict",
+            "config": {
+                "predict_size": false,
+                "compression_method": "store",
+                "ascii_filenames": true,
+                "conflict_strategy": "skip",
+                "case_insensitive_conflicts": true
+            },
+            "output_name": "unpredicted.zip",
+            "items": [
+                { "kind": "raw", "data": "Unpredicted store", "zip_path": "a.txt" }
+            ]
+        },
+        {
+            "id": "builder-save-to-and-cache",
+            "kind": "save_and_cache",
+            "output_name": "cached.zip",
+            "items": [
+                { "kind": "raw", "data": "Cached payload", "zip_path": "payload.txt" }
+            ]
+        },
+        {
+            "id": "builder-meta-comment-fingerprint",
+            "kind": "fingerprint",
+            "output_name": "fp.zip",
+            "comment": "My comment",
+            "meta": { "b": "2", "a": "1" },
+            "items": [
+                { "kind": "raw", "data": "alpha", "zip_path": "z.txt" },
+                { "kind": "raw", "data": "beta", "zip_path": "a.txt" }
+            ]
+        }
+    ]
+}

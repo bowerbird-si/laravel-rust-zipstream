@@ -1,0 +1,1163 @@
+{
+    "schema": 1,
+    "cases": [
+        {
+            "id": "core-empty-archive",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 0,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [],
+                "total_bytes": 22
+            }
+        },
+        {
+            "id": "core-single-store-zero-header",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "hello.txt",
+                        "lfh_name": "hello.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "c97d96ef",
+                        "uncompressed_size": 24,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "c97d96ef",
+                            "compressed_size": 24,
+                            "uncompressed_size": 24
+                        },
+                        "extracted_size": 24,
+                        "extracted_sha256": "410b7bf5e7e07c62113b53f63d97b2df5e28ea0e67165920339e4dad56245277",
+                        "compressed_size": 24,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 188
+            }
+        },
+        {
+            "id": "core-single-store-no-zero-header",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "hello.txt",
+                        "lfh_name": "hello.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 10,
+                        "lfh_version_needed": 10,
+                        "flags": 2048,
+                        "has_zero_header": false,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "c97d96ef",
+                        "uncompressed_size": 24,
+                        "lfh_crc32": "c97d96ef",
+                        "lfh_compressed_size": 24,
+                        "lfh_uncompressed_size": 24,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": null,
+                        "extracted_size": 24,
+                        "extracted_sha256": "410b7bf5e7e07c62113b53f63d97b2df5e28ea0e67165920339e4dad56245277",
+                        "compressed_size": 24,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 144
+            }
+        },
+        {
+            "id": "core-single-store-no-zip64",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "hello.txt",
+                        "lfh_name": "hello.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 10,
+                        "lfh_version_needed": 10,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "c97d96ef",
+                        "uncompressed_size": 24,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 0,
+                        "lfh_uncompressed_size": 0,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": false,
+                            "crc32": "c97d96ef",
+                            "compressed_size": 24,
+                            "uncompressed_size": 24
+                        },
+                        "extracted_size": 24,
+                        "extracted_sha256": "410b7bf5e7e07c62113b53f63d97b2df5e28ea0e67165920339e4dad56245277",
+                        "compressed_size": 24,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 160
+            }
+        },
+        {
+            "id": "core-single-deflate-default",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "notes.txt",
+                        "lfh_name": "notes.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 8,
+                        "crc32": "dba5c98e",
+                        "uncompressed_size": 135,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "dba5c98e",
+                            "compressed_size": 50,
+                            "uncompressed_size": 135
+                        },
+                        "extracted_size": 135,
+                        "extracted_sha256": "1aeb60e2249192a0239b20bdba50d1e229d80ca5bfa45ebb717e3ff548cef326",
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ]
+            }
+        },
+        {
+            "id": "core-single-deflate-no-zero-header",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "notes.txt",
+                        "lfh_name": "notes.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 20,
+                        "lfh_version_needed": 20,
+                        "flags": 2048,
+                        "has_zero_header": false,
+                        "has_efs": true,
+                        "compression_method": 8,
+                        "crc32": "7affd9d2",
+                        "uncompressed_size": 90,
+                        "lfh_crc32": "7affd9d2",
+                        "lfh_compressed_size": 50,
+                        "lfh_uncompressed_size": 90,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": null,
+                        "extracted_size": 90,
+                        "extracted_sha256": "3665416e36b7fdc1ded594e099b627f52780f480b19e42775536b977a0fb6e5e",
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ]
+            }
+        },
+        {
+            "id": "core-deflate-levels",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 3,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "level0.txt",
+                        "lfh_name": "level0.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 8,
+                        "crc32": "414c623c",
+                        "uncompressed_size": 64,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "414c623c",
+                            "compressed_size": 69,
+                            "uncompressed_size": 64
+                        },
+                        "extracted_size": 64,
+                        "extracted_sha256": "d53eda7a637c99cc7fb566d96e9fa109bf15c478410a3f5eb4d4c4e26cd081f6",
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    },
+                    {
+                        "name": "level1.txt",
+                        "lfh_name": "level1.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 8,
+                        "crc32": "414c623c",
+                        "uncompressed_size": 64,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "414c623c",
+                            "compressed_size": 6,
+                            "uncompressed_size": 64
+                        },
+                        "extracted_size": 64,
+                        "extracted_sha256": "d53eda7a637c99cc7fb566d96e9fa109bf15c478410a3f5eb4d4c4e26cd081f6",
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    },
+                    {
+                        "name": "level9.txt",
+                        "lfh_name": "level9.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 8,
+                        "crc32": "414c623c",
+                        "uncompressed_size": 64,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "414c623c",
+                            "compressed_size": 6,
+                            "uncompressed_size": 64
+                        },
+                        "extracted_size": 64,
+                        "extracted_sha256": "d53eda7a637c99cc7fb566d96e9fa109bf15c478410a3f5eb4d4c4e26cd081f6",
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ]
+            }
+        },
+        {
+            "id": "core-multiple-files-and-directories",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 4,
+                "archive_comment": "Archive level comment",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "docs/",
+                        "lfh_name": "docs/",
+                        "comment": "Docs directory",
+                        "is_directory": true,
+                        "version_made_by": 1539,
+                        "version_needed": 10,
+                        "lfh_version_needed": 10,
+                        "flags": 2048,
+                        "has_zero_header": false,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "00000000",
+                        "uncompressed_size": 0,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 0,
+                        "lfh_uncompressed_size": 0,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": null,
+                        "extracted_size": 0,
+                        "extracted_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "compressed_size": 0,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    },
+                    {
+                        "name": "empty/",
+                        "lfh_name": "empty/",
+                        "comment": "",
+                        "is_directory": true,
+                        "version_made_by": 1539,
+                        "version_needed": 10,
+                        "lfh_version_needed": 10,
+                        "flags": 2048,
+                        "has_zero_header": false,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "00000000",
+                        "uncompressed_size": 0,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 0,
+                        "lfh_uncompressed_size": 0,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": null,
+                        "extracted_size": 0,
+                        "extracted_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "compressed_size": 0,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    },
+                    {
+                        "name": "docs/readme.txt",
+                        "lfh_name": "docs/readme.txt",
+                        "comment": "Readme file comment",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "ffca1ccd",
+                        "uncompressed_size": 14,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "ffca1ccd",
+                            "compressed_size": 14,
+                            "uncompressed_size": 14
+                        },
+                        "extracted_size": 14,
+                        "extracted_sha256": "08ae5ce9e664ec0d940ed929c94c9830839bd835f07485f6eda5849a88e084b9",
+                        "compressed_size": 14,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    },
+                    {
+                        "name": "docs/compressed.txt",
+                        "lfh_name": "docs/compressed.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 8,
+                        "crc32": "8c84aee6",
+                        "uncompressed_size": 54,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "8c84aee6",
+                            "compressed_size": 30,
+                            "uncompressed_size": 54
+                        },
+                        "extracted_size": 54,
+                        "extracted_sha256": "7980a12494ed417f42d4b1012105b122b8a658f1a0568ad3375ac329c1e744bb",
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ]
+            }
+        },
+        {
+            "id": "core-utf8-filename-and-comment",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "Café archive",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "café/über-naïve.txt",
+                        "lfh_name": "café/über-naïve.txt",
+                        "comment": "Commentaire été",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "7f6ff95b",
+                        "uncompressed_size": 23,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "7f6ff95b",
+                            "compressed_size": 23,
+                            "uncompressed_size": 23
+                        },
+                        "extracted_size": 23,
+                        "extracted_sha256": "70d33aa8d25d0f230b7f197a330eab95ec3c9e53113bee634454be1b4ce95805",
+                        "compressed_size": 23,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 243
+            }
+        },
+        {
+            "id": "core-empty-file-entries",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 2,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "empty-store.txt",
+                        "lfh_name": "empty-store.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "00000000",
+                        "uncompressed_size": 0,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "00000000",
+                            "compressed_size": 0,
+                            "uncompressed_size": 0
+                        },
+                        "extracted_size": 0,
+                        "extracted_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "compressed_size": 0,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    },
+                    {
+                        "name": "empty-deflate.txt",
+                        "lfh_name": "empty-deflate.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 8,
+                        "crc32": "00000000",
+                        "uncompressed_size": 0,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "00000000",
+                            "compressed_size": 2,
+                            "uncompressed_size": 0
+                        },
+                        "extracted_size": 0,
+                        "extracted_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ]
+            }
+        },
+        {
+            "id": "core-dos-time-minimum",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "epoch.txt",
+                        "lfh_name": "epoch.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 10,
+                        "lfh_version_needed": 10,
+                        "flags": 2048,
+                        "has_zero_header": false,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "732f1290",
+                        "uncompressed_size": 4,
+                        "lfh_crc32": "732f1290",
+                        "lfh_compressed_size": 4,
+                        "lfh_uncompressed_size": 4,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": null,
+                        "extracted_size": 4,
+                        "extracted_sha256": "051c2e380d07844ffaca43743957f8c0efe2bdf74c6c1e6a9dcccb8d1a3c596b",
+                        "compressed_size": 4,
+                        "dos_time": 0,
+                        "dos_date": 33
+                    }
+                ],
+                "total_bytes": 124
+            }
+        },
+        {
+            "id": "core-dos-time-odd-second",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "odd.txt",
+                        "lfh_name": "odd.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 10,
+                        "lfh_version_needed": 10,
+                        "flags": 2048,
+                        "has_zero_header": false,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "3fffa1f4",
+                        "uncompressed_size": 10,
+                        "lfh_crc32": "3fffa1f4",
+                        "lfh_compressed_size": 10,
+                        "lfh_uncompressed_size": 10,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": null,
+                        "extracted_size": 10,
+                        "extracted_sha256": "c75d8e82f67a65427e5df13e7c89a5836085ff6714e8c753cc15cbefc96fc078",
+                        "compressed_size": 10,
+                        "dos_time": 49021,
+                        "dos_date": 23759
+                    }
+                ],
+                "total_bytes": 126
+            }
+        },
+        {
+            "id": "core-dos-time-overflow",
+            "kind": "error",
+            "scenario": "dos_time_overflow",
+            "exception": "ZipStream\\Exception\\DosTimeOverflowException"
+        },
+        {
+            "id": "core-max-size-truncation",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "truncated.txt",
+                        "lfh_name": "truncated.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "dda47024",
+                        "uncompressed_size": 5,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "dda47024",
+                            "compressed_size": 5,
+                            "uncompressed_size": 5
+                        },
+                        "extracted_size": 5,
+                        "extracted_sha256": "c565fe03ca9b6242e01dfddefe9bba3d98b270e19cd02fd85ceaf75e2b25bf12",
+                        "compressed_size": 5,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 177
+            }
+        },
+        {
+            "id": "core-exact-size-match",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "exact.txt",
+                        "lfh_name": "exact.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "6e482a46",
+                        "uncompressed_size": 11,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "6e482a46",
+                            "compressed_size": 11,
+                            "uncompressed_size": 11
+                        },
+                        "extracted_size": 11,
+                        "extracted_sha256": "c48dd9523b01ec38f2df720790fcbfa72bdf00c7b6c71611126720bbc6a9b967",
+                        "compressed_size": 11,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 175
+            }
+        },
+        {
+            "id": "core-exact-size-mismatch",
+            "kind": "error",
+            "scenario": "exact_size_mismatch",
+            "exception": "ZipStream\\Exception\\FileSizeIncorrectException"
+        },
+        {
+            "id": "core-simulate-strict-store",
+            "kind": "simulate",
+            "mode": "strict",
+            "bytes_written_during_simulate": 0,
+            "predicted_matches_actual": true,
+            "archive": {
+                "entry_count": 3,
+                "archive_comment": "Simulated archive",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "a.txt",
+                        "lfh_name": "a.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "afe22134",
+                        "uncompressed_size": 13,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "afe22134",
+                            "compressed_size": 13,
+                            "uncompressed_size": 13
+                        },
+                        "extracted_size": 13,
+                        "extracted_sha256": "dff255e8965335d7587e9963bee84595849dc72267fc6631e04137be2f15380e",
+                        "compressed_size": 13,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    },
+                    {
+                        "name": "sub/b.bin",
+                        "lfh_name": "sub/b.bin",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "e661f221",
+                        "uncompressed_size": 30,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "e661f221",
+                            "compressed_size": 30,
+                            "uncompressed_size": 30
+                        },
+                        "extracted_size": 30,
+                        "extracted_sha256": "3084a41bcfe4f6187383cd0394ef3e75b90fe6adfcf4a266e0e55c2dfd6b16bd",
+                        "compressed_size": 30,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    },
+                    {
+                        "name": "empty-dir/",
+                        "lfh_name": "empty-dir/",
+                        "comment": "",
+                        "is_directory": true,
+                        "version_made_by": 1539,
+                        "version_needed": 10,
+                        "lfh_version_needed": 10,
+                        "flags": 2048,
+                        "has_zero_header": false,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "00000000",
+                        "uncompressed_size": 0,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 0,
+                        "lfh_uncompressed_size": 0,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": null,
+                        "extracted_size": 0,
+                        "extracted_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+                        "compressed_size": 0,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 458
+            },
+            "predicted_size": 458
+        },
+        {
+            "id": "core-simulate-strict-unknown-fails",
+            "kind": "error",
+            "scenario": "simulate_strict_unknown",
+            "exception": "ZipStream\\Exception\\SimulationFileUnknownException"
+        },
+        {
+            "id": "core-simulate-lax-deflate",
+            "kind": "simulate",
+            "mode": "lax",
+            "bytes_written_during_simulate": 0,
+            "predicted_matches_actual": true,
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "lax.txt",
+                        "lfh_name": "lax.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 8,
+                        "crc32": "db0568d0",
+                        "uncompressed_size": 63,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "db0568d0",
+                            "compressed_size": 21,
+                            "uncompressed_size": 63
+                        },
+                        "extracted_size": 63,
+                        "extracted_sha256": "875c4c1b18f446d32082d5cc8176281525e5d26b3b5e455e3f6dcb89c87cecbf",
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ]
+            }
+        },
+        {
+            "id": "core-http-headers-default",
+            "kind": "http_headers",
+            "headers": [
+                "Content-Type: application/x-zip",
+                "Content-Disposition: attachment; filename*=UTF-8''report.zip",
+                "Pragma: public",
+                "Cache-Control: public, must-revalidate",
+                "Content-Transfer-Encoding: binary"
+            ]
+        },
+        {
+            "id": "core-http-headers-special-chars",
+            "kind": "http_headers",
+            "headers": [
+                "Content-Type: application/x-zip",
+                "Content-Disposition: attachment; filename*=UTF-8''caf%C3%A9%20qname.zip",
+                "Pragma: public",
+                "Cache-Control: public, must-revalidate",
+                "Content-Transfer-Encoding: binary"
+            ]
+        },
+        {
+            "id": "core-filename-filter-leading-slashes",
+            "kind": "archive",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "nested/file.txt",
+                        "lfh_name": "nested/file.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "4d03cf4a",
+                        "uncompressed_size": 24,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "4d03cf4a",
+                            "compressed_size": 24,
+                            "uncompressed_size": 24
+                        },
+                        "extracted_size": 24,
+                        "extracted_sha256": "0f2bae360d75409e416f52f7cdf3e87632dd4cc1843f497e1c096a651cab1f2d",
+                        "compressed_size": 24,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 200
+            }
+        },
+        {
+            "id": "core-add-file-from-path",
+            "kind": "from_path",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "from-disk.txt",
+                        "lfh_name": "from-disk.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "694c7087",
+                        "uncompressed_size": 28,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "694c7087",
+                            "compressed_size": 28,
+                            "uncompressed_size": 28
+                        },
+                        "extracted_size": 28,
+                        "extracted_sha256": "fbe9b795306b0aa2b7263c2ee736c2f503787222fec7a634c3c381a162cec9dc",
+                        "compressed_size": 28,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 200
+            }
+        },
+        {
+            "id": "core-add-file-from-path-missing",
+            "kind": "error",
+            "scenario": "file_not_found",
+            "exception": "ZipStream\\Exception\\FileNotFoundException"
+        },
+        {
+            "id": "core-add-file-from-stream",
+            "kind": "from_stream",
+            "archive": {
+                "entry_count": 1,
+                "archive_comment": "",
+                "has_zip64_eocd": false,
+                "has_zip64_locator": false,
+                "entries": [
+                    {
+                        "name": "streamed.txt",
+                        "lfh_name": "streamed.txt",
+                        "comment": "",
+                        "is_directory": false,
+                        "version_made_by": 1539,
+                        "version_needed": 45,
+                        "lfh_version_needed": 45,
+                        "flags": 2056,
+                        "has_zero_header": true,
+                        "has_efs": true,
+                        "compression_method": 0,
+                        "crc32": "abccde1f",
+                        "uncompressed_size": 33,
+                        "lfh_crc32": "00000000",
+                        "lfh_compressed_size": 4294967295,
+                        "lfh_uncompressed_size": 4294967295,
+                        "external_attributes": 32,
+                        "lfh_extra_tags": [
+                            1,
+                            22099
+                        ],
+                        "cd_extra_tags": [],
+                        "data_descriptor": {
+                            "zip64": true,
+                            "crc32": "abccde1f",
+                            "compressed_size": 33,
+                            "uncompressed_size": 33
+                        },
+                        "extracted_size": 33,
+                        "extracted_sha256": "492be167a5d8e48f0ef80dbf8daa4a6cc756d5534bacf8685c4a8adafb5f15ae",
+                        "compressed_size": 33,
+                        "dos_time": 25558,
+                        "dos_date": 23599
+                    }
+                ],
+                "total_bytes": 203
+            }
+        },
+        {
+            "id": "core-finish-twice-fails",
+            "kind": "error",
+            "scenario": "finish_twice",
+            "exception": "RuntimeException"
+        }
+    ]
+}

@@ -1,13 +1,25 @@
 {
     "name": "bowerbird-si/laravel-rust-zipstream-conformance",
-    "description": "The PHP oracle for laravel-rust-zipstream's conformance fixtures.",
+    "description": "Pinned PHP oracle for laravel-rust-zipstream conformance fixtures.",
     "type": "project",
     "license": "MIT",
     "require": {
         "php": "^8.4",
-        "stechstudio/laravel-zipstream": "5.15.0"
+        "ext-mbstring": "*",
+        "ext-zip": "*",
+        "ext-zlib": "*",
+        "illuminate/config": "^13.0",
+        "illuminate/container": "^13.0",
+        "illuminate/events": "^13.0",
+        "illuminate/filesystem": "^13.0",
+        "illuminate/support": "^13.0",
+        "maennchen/zipstream-php": "3.2.2",
+        "stechstudio/laravel-zipstream": "5.15.0",
+        "symfony/http-foundation": "^7.0 || ^8.0",
+        "vlucas/phpdotenv": "^5.6"
     },
     "config": {
-        "sort-packages": true
+        "sort-packages": true,
+        "allow-plugins": {}
     }
 }

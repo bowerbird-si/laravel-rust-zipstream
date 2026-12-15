@@ -1,0 +1,21 @@
+{
+    "format_version": 1,
+    "generator": "conformance/php/generate.php",
+    "php": "8.5.12",
+    "packages": {
+        "illuminate/config": "v13.46.0",
+        "illuminate/container": "v13.46.0",
+        "illuminate/events": "v13.46.0",
+        "illuminate/filesystem": "v13.46.0",
+        "illuminate/support": "v13.46.0",
+        "maennchen/zipstream-php": "3.2.2",
+        "stechstudio/laravel-zipstream": "5.15.0",
+        "symfony/http-foundation": "v8.2.1"
+    },
+    "files": {
+        "config-defaults.json": 8,
+        "zipstream-core.json": 26,
+        "laravel-builder.json": 16
+    },
+    "total_cases": 50
+}
