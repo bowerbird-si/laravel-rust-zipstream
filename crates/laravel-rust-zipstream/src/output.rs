@@ -106,8 +106,13 @@ pub(crate) fn local_target(path: &Path, roots: &[PathBuf]) -> Result<(PathBuf, s
     Ok((path, metadata))
 }
 
+const STAGING_PREFIX: &str = ".laravel-rust-zipstream-staging-";
+
 pub(crate) fn validate_output_name(name: &str) -> Result<(), Error> {
-    if name.contains(['/', '\\']) || sanitize_entry_name(name, false).is_err() {
+    if name.contains(['/', '\\'])
+        || name.starts_with(STAGING_PREFIX)
+        || sanitize_entry_name(name, false).is_err()
+    {
         return Err(Error::NotWritable);
     }
     Ok(())
@@ -165,7 +170,7 @@ impl StagingFile {
         let flags = OFlags::RDWR | OFlags::CREATE | OFlags::EXCL | OFlags::NOFOLLOW | OFlags::CLOEXEC;
         for _ in 0..128 {
             let suffix = NEXT_TEMP.fetch_add(1, Ordering::Relaxed);
-            let temp_name = format!(".zipstream-{}-{suffix}.tmp", std::process::id());
+            let temp_name = format!("{STAGING_PREFIX}{}-{suffix}.tmp", std::process::id());
             if file_name == temp_name.as_str() {
                 continue;
             }
@@ -287,6 +292,30 @@ mod tests {
         drop(output);
         assert_eq!(std::fs::read_dir(&moved)?.count(), 0);
         assert_eq!(std::fs::read_dir(&original)?.count(), 0);
+        Ok(())
+    }
+
+    #[tokio::test]
+    async fn rejects_reserved_staging_prefix_and_isolates_concurrent_writers()
+    -> Result<(), Box<dyn std::error::Error>> {
+        let dir = tempfile::tempdir()?;
+        let reserved = dir
+            .path()
+            .join(format!("{STAGING_PREFIX}{}-0.tmp", std::process::id()));
+        assert!(matches!(
+            local_target(&reserved, &[dir.path().into()]),
+            Err(Error::NotWritable)
+        ));
+
+        let (mut first, mut second) = tokio::try_join!(
+            LocalWrite::open(dir.path().join("first.zip"), vec![dir.path().into()]),
+            LocalWrite::open(dir.path().join("second.zip"), vec![dir.path().into()]),
+        )?;
+        first.file.write_all(b"archive-one").await?;
+        second.file.write_all(b"archive-two").await?;
+        tokio::try_join!(first.finish(), second.finish())?;
+        assert_eq!(std::fs::read(dir.path().join("first.zip"))?, b"archive-one");
+        assert_eq!(std::fs::read(dir.path().join("second.zip"))?, b"archive-two");
         Ok(())
     }
 }

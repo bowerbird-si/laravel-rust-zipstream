@@ -69,6 +69,10 @@ impl Prepared {
         }
     }
 
+    pub(crate) fn name(&self) -> &str {
+        &self.name
+    }
+
     pub(crate) fn method(&self) -> CompressionMethod {
         self.method
     }

@@ -196,13 +196,15 @@ impl<'a> EndRecords<'a> {
             zip64,
             comment,
         };
-        let mut eocd = Vec::with_capacity(22 + comment.len());
-        records.emit_eocd(&mut eocd);
-        if eocd[4..].windows(4).any(|window| window == b"PK\x05\x06") {
-            return Err(ZipStreamError::InvalidOption {
-                field: "comment",
-                reason: "must not form a ZIP end-of-central-directory signature",
-            });
+        if !comment.is_empty() {
+            let mut eocd = Vec::with_capacity(22 + comment.len());
+            records.emit_eocd(&mut eocd);
+            if eocd[20..].windows(4).any(|window| window == b"PK\x05\x06") {
+                return Err(ZipStreamError::InvalidOption {
+                    field: "comment",
+                    reason: "must not form a ZIP end-of-central-directory signature",
+                });
+            }
         }
         Ok(records)
     }
@@ -405,5 +407,12 @@ mod tests {
             EndRecords::new(0, 0, 0, true, &comment),
             Err(ZipStreamError::InvalidOption { field: "comment", .. })
         ));
+    }
+
+    #[test]
+    fn end_records_allow_empty_comment_when_offset_equals_eocd_signature() -> Result<(), ZipStreamError> {
+        let end = EndRecords::new(1, 0x0605_4b50, 64, true, "")?;
+        assert_eq!(end.total()?, 0x0605_4b50 + 64 + 22);
+        Ok(())
     }
 }

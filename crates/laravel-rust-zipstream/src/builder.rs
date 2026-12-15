@@ -213,10 +213,10 @@ impl ZipBuilder {
             let old = &self.files[index];
             (
                 central_record_bytes(old.zip_path(), old.comment()),
-                old.filesize().unwrap_or(0),
+                charged_payload_bytes(old),
             )
         });
-        let size = file.filesize().unwrap_or(0);
+        let size = charged_payload_bytes(&file);
         check_queued_size(size, limits.max_entry_size, "max_entry_size")?;
         let known_payload_bytes =
             (self.known_payload_bytes - old_payload)
@@ -405,9 +405,11 @@ impl ZipBuilder {
         }));
         let predicted = predict_archive_size(&self.archive_options(), &entries)?;
         for (idx, size) in resolved {
+            let old_charged = charged_payload_bytes(&self.files[idx]);
             self.files[idx].set_filesize(size);
+            let new_charged = charged_payload_bytes(&self.files[idx]);
             // Prediction already checked for overflow and the total size limit.
-            self.known_payload_bytes += size;
+            self.known_payload_bytes = self.known_payload_bytes - old_charged + new_charged;
         }
         Ok(Some(predicted))
     }
@@ -533,7 +535,9 @@ impl ZipBuilder {
                     ZipStreamError::LimitExceeded { .. }
                     | ZipStreamError::InvalidEntryName { .. }
                     | ZipStreamError::NotRegularFile
-                    | ZipStreamError::InvalidOption { .. },
+                    | ZipStreamError::InvalidOption { .. }
+                    | ZipStreamError::Overflow { .. }
+                    | ZipStreamError::DosTimeOverflow { .. },
                 )
                 | Error::RemoteFetchingDisabled
                 | Error::SsrfBlocked { .. }
@@ -775,4 +779,8 @@ async fn emit(output: &mut Sink, cache: &mut Option<Sink>, bytes: Vec<u8>) -> Re
         output.write(bytes).await?;
     }
     Ok(())
+}
+
+fn charged_payload_bytes(file: &ZipFile) -> u64 {
+    file.filesize().unwrap_or(0).max(file.source().retained_bytes())
 }

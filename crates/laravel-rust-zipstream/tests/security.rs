@@ -713,3 +713,59 @@ async fn response_can_opt_into_public_caching() -> Result {
     assert_eq!(response.header("cache-control"), Some("public, must-revalidate"));
     Ok(())
 }
+
+#[tokio::test]
+async fn lowered_filesize_cannot_hide_retained_raw_payload_and_raw_source_validates_chunk_size() -> Result {
+    let raw = Arc::new(RawSource::new(vec![b'x'; 16]));
+    assert!(matches!(
+        raw.open_stream(128, None).await,
+        Err(Error::Core(ZipStreamError::InvalidOption {
+            field: "chunk_size",
+            ..
+        }))
+    ));
+    let mut file = ZipFile::new(raw, Some("big.bin".into()))?;
+    file.set_filesize(0);
+    let mut config = ZipStreamConfig::default();
+    config.max_entry_size = Some(8);
+    assert!(matches!(
+        ZipBuilder::new(config).add_file(file),
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_entry_size",
+            ..
+        }))
+    ));
+    Ok(())
+}
+
+#[tokio::test]
+async fn response_propagates_dos_time_overflow_during_prediction() -> Result {
+    let mut file = ZipFile::new(Arc::new(RawSource::new("old")), Some("old.txt".into()))?;
+    file.set_last_modified(laravel_rust_zipstream::ZipTimestamp::from_unix_timestamp(0));
+    let result = ZipBuilder::new(ZipStreamConfig::default())
+        .add_file(file)?
+        .response()
+        .await;
+    assert!(matches!(
+        result,
+        Err(Error::Core(ZipStreamError::DosTimeOverflow { .. }))
+    ));
+    Ok(())
+}
+
+#[test]
+fn core_writer_rejects_network_and_device_paths() {
+    let mut zip =
+        laravel_rust_zipstream::ZipStream::new(Vec::new(), laravel_rust_zipstream::ArchiveOptions::default())
+            .expect("writer");
+    for bad in [
+        r"\\server\share\file.txt",
+        "//server/share/file.txt",
+        r"\\.\pipe\x",
+    ] {
+        assert!(matches!(
+            zip.add_file_from_path("a.txt", bad, laravel_rust_zipstream::EntryOptions::default()),
+            Err(ZipStreamError::FileNotReadable)
+        ));
+    }
+}

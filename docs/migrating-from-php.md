@@ -82,6 +82,7 @@ pub async fn download() -> laravel::Result<Streamed> {
 - **`builder.add_remote_http`** requires explicit opt-in via `ZIPSTREAM_ALLOW_REMOTE_FILES`. Each hop checks the scheme, optional hostname allowlist, and resolved IP addresses. Limits on remote payload bytes are configurable via `ZIPSTREAM_MAX_ENTRY_SIZE` and `ZIPSTREAM_MAX_TOTAL_SIZE`, both unset by default.
 - **`builder.ascii_filename_transliteration`** uses `deunicode` for ASCII filenames. Some characters map differently from Laravel's `Str::ascii()`.
 - **`builder.file_options_and_filesize`** treats `set_filesize()` as an exact length. A shorter or longer source fails, including when a source grows after size prediction.
+- **`builder.meta_fingerprint_and_then`** stores metadata in a `BTreeMap<String, String>` and sorts fingerprint metadata lexically by string value then key, rather than PHP's loose numeric-string comparison and insertion-order tie-breaking.
 - **`builder.process_and_custom_sinks`** streams through `response()`, `save_to()`, and `save_to_disk()`. Use `ZipArchiveEncoder` to write to a custom sink.
 - **`source.standalone_s3_uri`** uses a Laravel Storage S3 disk with `add_from_disk`, `save_to_disk`, or `cache_to_disk`.
 - **`handoff.external_server_and_commands`** streams in-process on Tokio. The external handoff drivers, callback route, events, and Artisan commands are omitted.

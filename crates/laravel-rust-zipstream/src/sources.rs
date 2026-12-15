@@ -51,6 +51,11 @@ pub trait ZipSource: Send + Sync {
     fn fingerprint_size(&self) -> Result<Option<u64>, Error> {
         Ok(None)
     }
+
+    /// Returns the number of payload bytes retained in memory by this source.
+    fn retained_bytes(&self) -> u64 {
+        0
+    }
 }
 
 /// A queued entry corresponding to PHP's `Models\File`.
@@ -189,8 +194,8 @@ impl ZipSource for RawSource {
 
     fn open_stream(&self, chunk_size: usize, max_bytes: Option<u64>) -> SourceFuture<'_, SourceStream> {
         Box::pin(async move {
+            validate_chunk_size(chunk_size)?;
             check_source_size(self.0.len() as u64, max_bytes)?;
-            let chunk_size = chunk_size.max(1);
             let source: SourceStream = Box::pin(stream::unfold(self.0.clone(), move |mut data| async move {
                 (!data.is_empty()).then(|| {
                     let chunk = data.split_to(data.len().min(chunk_size));
@@ -207,6 +212,10 @@ impl ZipSource for RawSource {
 
     fn fingerprint_size(&self) -> Result<Option<u64>, Error> {
         Ok(Some(self.0.len() as u64))
+    }
+
+    fn retained_bytes(&self) -> u64 {
+        self.0.len() as u64
     }
 }
 

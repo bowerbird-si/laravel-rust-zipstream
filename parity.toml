@@ -470,14 +470,16 @@ tests = [
 [[ability]]
 id = "builder.meta_fingerprint_and_then"
 upstream = "Builder::setMeta(), getMeta(), getFingerprint(), getFinalSize(), and then() post-processing callback"
-status = "covered"
+status = "diverged"
 core = false
 tests = [
   "crates/laravel-rust-zipstream/tests/conformance.rs::builder_meta_comment_fingerprint",
   "conformance/fixtures/laravel-builder.json#builder-meta-comment-fingerprint",
+  "crates/laravel-rust-zipstream/tests/conformance.rs::builder_fingerprint_serializes_metadata_in_value_order",
   "crates/laravel-rust-zipstream/tests/conformance.rs::builder_save_to_and_cache",
   "conformance/fixtures/laravel-builder.json#builder-save-to-and-cache",
 ]
+reason = "set_meta() takes a BTreeMap<String, String> and fingerprint() sorts metadata lexically by string value then key (matching PHP for distinct non-numeric string metadata, differing from PHP's numeric-string comparison and insertion-order tie-breaking for equal values)."
 
 [[ability]]
 id = "builder.file_options_and_filesize"

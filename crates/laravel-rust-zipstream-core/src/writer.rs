@@ -64,9 +64,14 @@ impl<W: Write> ZipStream<W> {
 
         let options = with_timestamp(options);
         let entry = self.encoder.prepare(name, &options, false)?;
+        let normalized = entry.name().to_owned();
         let size = (data.len() as u64).min(entry.read_cap());
         self.simulate(entry, Some(size), || Ok(Cursor::new(data)))?;
-        self.record(name, options, Source::Bytes(data[..size as usize].to_vec()));
+        self.record(
+            &normalized,
+            options,
+            Source::Bytes(data[..size as usize].to_vec()),
+        );
         Ok(())
     }
 
@@ -135,12 +140,19 @@ impl<W: Write> ZipStream<W> {
     ) -> Result<(), ZipStreamError> {
         self.encoder.ensure_idle()?;
         let path = path.as_ref();
+        if matches!(
+            path.to_string_lossy().as_bytes(),
+            [b'\\' | b'/', b'\\' | b'/', ..]
+        ) {
+            return Err(ZipStreamError::FileNotReadable);
+        }
         let metadata = regular_metadata(std::fs::metadata(path))?;
         if options.last_modified.is_none() {
             options.last_modified = metadata.modified().ok().map(ZipTimestamp::from_system_time);
         }
         let options = with_timestamp(options);
         let entry = self.encoder.prepare(name, &options, false)?;
+        let normalized = entry.name().to_owned();
         let size = metadata.len().min(entry.read_cap());
         self.encoder.check_size(size)?;
         if self.options.operation_mode == OperationMode::Normal {
@@ -148,7 +160,7 @@ impl<W: Write> ZipStream<W> {
         }
 
         self.simulate(entry, Some(size), || open_regular(path))?;
-        self.record(name, options, Source::Path(path.to_owned()));
+        self.record(&normalized, options, Source::Path(path.to_owned()));
         Ok(())
     }
 
@@ -169,13 +181,14 @@ impl<W: Write> ZipStream<W> {
     {
         let options = with_timestamp(options);
         let entry = self.encoder.prepare(name, &options, false)?;
+        let normalized = entry.name().to_owned();
         if self.options.operation_mode == OperationMode::Normal {
             return self.write_factory(entry, callback);
         }
 
         self.simulate(entry, options.exact_size, &callback)?;
         self.record(
-            name,
+            &normalized,
             options,
             Source::Callback(Box::new(move || {
                 callback().map(|reader| Box::new(reader) as Box<dyn Read>)
@@ -203,11 +216,13 @@ impl<W: Write> ZipStream<W> {
     /// Adds a stored empty directory as in PHP's `ZipStream::addDirectory`.
     pub fn add_directory(&mut self, name: &str, options: EntryOptions) -> Result<(), ZipStreamError> {
         let options = with_timestamp(options);
-        self.encoder.add_directory(name, &options, &mut self.output)?;
+        let normalized = crate::sanitize_directory_name(name, self.options.ascii_filenames)?;
+        self.encoder
+            .add_directory(&normalized, &options, &mut self.output)?;
         if self.options.operation_mode == OperationMode::Normal {
             return self.flush_output();
         }
-        self.record(name, options, Source::Directory);
+        self.record(&normalized, options, Source::Directory);
         Ok(())
     }
 
