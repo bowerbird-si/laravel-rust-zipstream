@@ -9,17 +9,17 @@ Install `laravel-rust-zipstream`, register `ZipStreamServiceProvider`, and strea
 
 ## Installation
 
-Add the adapter crate from Git:
+Add the adapter crate with Cargo:
 
 ```shellscript
-cargo add --git https://github.com/bowerbird-si/laravel-rust-zipstream laravel-rust-zipstream
+cargo add laravel-rust-zipstream@0.1
 ```
 
 Or add it to `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-rust-zipstream = { git = "https://github.com/bowerbird-si/laravel-rust-zipstream" }
+laravel-rust-zipstream = "0.1"
 ```
 
 To use the framework-free ZIP/ZIP64 streaming engine without Laravel for Rust, depend on `laravel-rust-zipstream-core` instead.
