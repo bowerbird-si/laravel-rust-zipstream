@@ -152,6 +152,16 @@ fn archive(input: &Value, expected: &Value) -> Result {
     }
     let bytes = output.0.borrow();
     assert_eq!(size, bytes.len() as u64);
+    if input["id"] == "core-deflate-levels" {
+        let archive = support::inspect(&bytes);
+        let entries = archive["entries"].as_array().ok_or("missing entries")?;
+        let [level0, level1, level9] = entries.as_slice() else {
+            return Err("expected three deflate levels".into());
+        };
+        let compressed_size = |entry: &Value| entry["compressed_size"].as_u64().ok_or("missing size");
+        assert!(compressed_size(level0)? > compressed_size(level1)?);
+        assert!(compressed_size(level0)? > compressed_size(level9)?);
+    }
     Ok(compare::compare_archive(&bytes, &expected["archive"])?)
 }
 
@@ -211,7 +221,7 @@ fn core_case(id: &str) -> Result {
                 output_name: Some(string(&input["output_name"]).into()),
                 content_disposition: string(&input["content_disposition"]).into(),
                 content_type: string(&input["content_type"]).into(),
-                ..HttpHeaderOptions::default()
+                ..HttpHeaderOptions::default().public_cache(true)
             })?;
             let lines: Vec<_> = headers
                 .iter()

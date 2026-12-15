@@ -9,7 +9,18 @@ fuzz_target!(|bytes: &[u8]| {
     let raw = String::from_utf8_lossy(bytes);
     let policy = RemoteFetchPolicy::default();
     assert!(validate_remote_url(&raw, &policy).is_err());
-    if let Ok(url) = validate_remote_url(&raw, &policy.enabled(true).allow_http(true)) {
+    let policy = policy.enabled(true).allow_http(true);
+    for known_blocked in [
+        "http://127.0.0.1/",
+        "http://169.254.169.254/",
+        "http://168.63.129.16/",
+        "https://10.0.0.1/",
+        "https://[fd00:ec2::254]/",
+        "https://[::ffff:127.0.0.1]/",
+    ] {
+        assert!(validate_remote_url(known_blocked, &policy).is_err());
+    }
+    if let Ok(url) = validate_remote_url(&raw, &policy) {
         assert!(matches!(url.scheme(), "http" | "https"));
         assert!(url.username().is_empty());
         assert!(url.password().is_none());

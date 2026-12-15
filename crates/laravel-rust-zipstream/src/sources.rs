@@ -7,7 +7,8 @@ use std::{
 
 use bytes::Bytes;
 use futures_util::{Stream, StreamExt, stream};
-use laravel::storage::Disk;
+use laravel::{context::Context, storage::Disk};
+use laravel_rust_zipstream_core::validate_chunk_size;
 use md5::{Digest, Md5};
 use tokio::{fs::File, io::AsyncReadExt};
 
@@ -140,10 +141,14 @@ impl ZipFile {
 
     /// Computes PHP's `File::getFingerprint()`.
     pub fn fingerprint(&self) -> String {
+        self.fingerprint_with_size(self.known_size)
+    }
+
+    pub(crate) fn fingerprint_with_size(&self, size: Option<u64>) -> String {
         let mut hash = Md5::new();
         hash.update(self.source.fingerprint_source());
         hash.update(self.zip_path.as_bytes());
-        if let Some(size) = self.known_size {
+        if let Some(size) = size {
             hash.update(size.to_string());
         }
         hash.update(self.comment().as_bytes());
@@ -206,6 +211,7 @@ impl ZipSource for RawSource {
 }
 
 /// A regular local file corresponding to PHP's `LocalFile`.
+#[derive(Clone)]
 pub struct LocalSource {
     path: PathBuf,
     id: String,
@@ -214,14 +220,15 @@ pub struct LocalSource {
 
 impl LocalSource {
     /// Creates PHP's `LocalFile`. Each open validates the path against the allowed roots.
-    pub fn new(path: impl Into<PathBuf>, allowed_roots: Vec<PathBuf>) -> Self {
+    pub fn new(path: impl Into<PathBuf>, allowed_roots: Vec<PathBuf>) -> Result<Self, Error> {
         let path = path.into();
         let id = path.to_string_lossy().into_owned();
-        Self {
+        reject_network_or_device_path(&id)?;
+        Ok(Self {
             path,
             id,
             allowed_roots,
-        }
+        })
     }
 
     fn open(&self) -> Result<std::fs::File, Error> {
@@ -252,9 +259,8 @@ impl ZipSource for LocalSource {
 
     fn calculate_size(&self) -> SourceFuture<'_, Option<u64>> {
         Box::pin(async move {
-            let path = self.path.clone();
-            let roots = self.allowed_roots.clone();
-            tokio::task::spawn_blocking(move || Self::new(path, roots).fingerprint_size())
+            let source = self.clone();
+            tokio::task::spawn_blocking(move || source.fingerprint_size())
                 .await
                 .map_err(|_| ZipStreamError::FileNotReadable)?
         })
@@ -262,13 +268,13 @@ impl ZipSource for LocalSource {
 
     fn open_stream(&self, chunk_size: usize, max_bytes: Option<u64>) -> SourceFuture<'_, SourceStream> {
         Box::pin(async move {
-            let path = self.path.clone();
-            let roots = self.allowed_roots.clone();
-            let file = tokio::task::spawn_blocking(move || Self::new(path, roots).open())
+            validate_chunk_size(chunk_size)?;
+            let source = self.clone();
+            let file = tokio::task::spawn_blocking(move || source.open())
                 .await
                 .map_err(|_| ZipStreamError::FileNotReadable)??;
             check_source_size(file.metadata().map_err(read_error)?.len(), max_bytes)?;
-            Ok(file_stream(File::from_std(file), chunk_size))
+            Ok(file_stream(File::from_std(file), chunk_size, max_bytes))
         })
     }
 
@@ -286,6 +292,7 @@ fn read_error(error: std::io::Error) -> Error {
 }
 
 fn canonical_source(path: &Path, roots: &[PathBuf]) -> Result<PathBuf, Error> {
+    reject_network_or_device_path(&path.to_string_lossy())?;
     let path = path.canonicalize().map_err(read_error)?;
     check_roots(&path, roots)?;
     Ok(path)
@@ -293,9 +300,10 @@ fn canonical_source(path: &Path, roots: &[PathBuf]) -> Result<PathBuf, Error> {
 
 pub(crate) fn check_roots(canonical: &Path, roots: &[PathBuf]) -> Result<(), Error> {
     if roots.is_empty()
-        || roots
-            .iter()
-            .any(|root| root.canonicalize().is_ok_and(|root| canonical.starts_with(root)))
+        || roots.iter().any(|root| {
+            reject_network_or_device_path(&root.to_string_lossy()).is_ok()
+                && root.canonicalize().is_ok_and(|root| canonical.starts_with(root))
+        })
     {
         Ok(())
     } else {
@@ -305,18 +313,26 @@ pub(crate) fn check_roots(canonical: &Path, roots: &[PathBuf]) -> Result<(), Err
 
 #[cfg(unix)]
 fn open_local(path: &Path) -> std::io::Result<std::fs::File> {
-    use rustix::fs::{Mode, OFlags, open, openat};
+    use rustix::fs::{Mode, OFlags, openat};
 
-    // Walk the canonical path using directory descriptors. Replacing a component with
-    // a symlink between canonicalization and opening the file cannot redirect this walk.
-    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW;
-    let mut parent = open("/", flags | OFlags::DIRECTORY, Mode::empty())?;
     let name = path.file_name().ok_or(std::io::ErrorKind::InvalidInput)?;
     let dir = path.parent().ok_or(std::io::ErrorKind::InvalidInput)?;
-    for segment in dir.iter().skip(1) {
-        parent = openat(&parent, segment, flags | OFlags::DIRECTORY, Mode::empty())?;
+    let parent = open_directory(dir)?;
+    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::NONBLOCK;
+    Ok(openat(&parent, name, flags, Mode::empty())?.into())
+}
+
+#[cfg(unix)]
+pub(crate) fn open_directory(path: &Path) -> std::io::Result<rustix::fd::OwnedFd> {
+    use rustix::fs::{Mode, OFlags, open, openat};
+
+    // Walk the canonical path without following a symlink introduced after canonicalization.
+    let flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NOFOLLOW | OFlags::DIRECTORY;
+    let mut parent = open("/", flags, Mode::empty())?;
+    for segment in path.iter().skip(1) {
+        parent = openat(&parent, segment, flags, Mode::empty())?;
     }
-    Ok(openat(&parent, name, flags | OFlags::NONBLOCK, Mode::empty())?.into())
+    Ok(parent)
 }
 
 #[cfg(not(unix))]
@@ -324,13 +340,34 @@ fn open_local(path: &Path) -> std::io::Result<std::fs::File> {
     std::fs::File::open(path)
 }
 
-pub(crate) fn file_stream(file: File, chunk_size: usize) -> SourceStream {
-    Box::pin(stream::try_unfold(file, move |mut file| async move {
-        let mut chunk = vec![0; chunk_size.max(1)];
-        let count = file.read(&mut chunk).await?;
-        chunk.truncate(count);
-        Ok((count != 0).then(|| (Bytes::from(chunk), file)))
-    }))
+pub(crate) fn file_stream(file: File, chunk_size: usize, max_bytes: Option<u64>) -> SourceStream {
+    Box::pin(stream::try_unfold(
+        (file, 0),
+        move |(mut file, bytes_read)| async move {
+            let mut chunk = vec![0; chunk_size];
+            let count = file.read(&mut chunk).await?;
+            let bytes_read = count_source_bytes(bytes_read, count, max_bytes)?;
+            chunk.truncate(count);
+            Ok((count != 0).then(|| (Bytes::from(chunk), (file, bytes_read))))
+        },
+    ))
+}
+
+pub(crate) fn reject_network_or_device_path(path: &str) -> Result<(), Error> {
+    let path = path.as_bytes();
+    if matches!(path, [b'\\' | b'/', b'\\' | b'/', ..]) {
+        return Err(Error::PathOutsideAllowedRoots);
+    }
+    Ok(())
+}
+
+pub(crate) fn require_storage_context() -> Result<(), Error> {
+    if Context::current().is_none() {
+        return Err(Error::Storage(
+            "an active Laravel application context is required for storage disk operations".into(),
+        ));
+    }
+    Ok(())
 }
 
 fn basename(path: &Path) -> Result<String, Error> {
@@ -345,12 +382,22 @@ fn check_source_size(size: u64, max: Option<u64>) -> Result<(), Error> {
         && size > max
     {
         return Err(ZipStreamError::LimitExceeded {
-            limit: "source bytes",
+            limit: "max_entry_size",
             max,
         }
         .into());
     }
     Ok(())
+}
+
+fn count_source_bytes(bytes_read: u64, count: usize, max_bytes: Option<u64>) -> Result<u64, Error> {
+    let bytes_read = bytes_read
+        .checked_add(count as u64)
+        .ok_or(ZipStreamError::Overflow {
+            context: "source bytes",
+        })?;
+    check_source_size(bytes_read, max_bytes)?;
+    Ok(bytes_read)
 }
 
 /// A Laravel Storage entry corresponding to PHP's `Builder::addFromDisk()`.
@@ -384,6 +431,7 @@ impl ZipSource for DiskSource {
 
     fn calculate_size(&self) -> SourceFuture<'_, Option<u64>> {
         Box::pin(async {
+            require_storage_context()?;
             self.disk
                 .size(&self.path)
                 .await
@@ -392,18 +440,33 @@ impl ZipSource for DiskSource {
         })
     }
 
-    fn open_stream(&self, _chunk_size: usize, max_bytes: Option<u64>) -> SourceFuture<'_, SourceStream> {
+    fn open_stream(&self, chunk_size: usize, max_bytes: Option<u64>) -> SourceFuture<'_, SourceStream> {
         Box::pin(async move {
+            validate_chunk_size(chunk_size)?;
+            require_storage_context()?;
+            let metadata = self
+                .disk
+                .metadata(&self.path)
+                .await
+                .map_err(|_| Error::Storage("source metadata lookup failed".into()))?;
+            check_source_size(metadata.size, max_bytes)?;
             let file = self
                 .disk
                 .read_stream(&self.path)
                 .await
                 .map_err(|_| Error::Storage("source open failed".into()))?;
             check_source_size(file.metadata.size, max_bytes)?;
-            let contents: SourceStream = Box::pin(
-                file.stream
-                    .map(|item| item.map_err(|_| Error::Storage("source read failed".into()))),
-            );
+            let contents: SourceStream = Box::pin(stream::try_unfold(
+                (file.stream, 0),
+                move |(mut source, bytes_read)| async move {
+                    let Some(chunk) = source.next().await else {
+                        return Ok(None);
+                    };
+                    let chunk = chunk.map_err(|_| Error::Storage("source read failed".into()))?;
+                    let bytes_read = count_source_bytes(bytes_read, chunk.len(), max_bytes)?;
+                    Ok(Some((chunk, (source, bytes_read))))
+                },
+            ));
             Ok(contents)
         })
     }
@@ -447,8 +510,11 @@ impl ZipSource for RemoteSource {
         Box::pin(head_content_length(self.url.as_str(), &self.policy))
     }
 
-    fn open_stream(&self, _chunk_size: usize, max_bytes: Option<u64>) -> SourceFuture<'_, SourceStream> {
-        Box::pin(open_remote_stream(self.url.as_str(), &self.policy, max_bytes))
+    fn open_stream(&self, chunk_size: usize, max_bytes: Option<u64>) -> SourceFuture<'_, SourceStream> {
+        Box::pin(async move {
+            validate_chunk_size(chunk_size)?;
+            open_remote_stream(self.url.as_str(), &self.policy, max_bytes).await
+        })
     }
 }
 
@@ -487,6 +553,7 @@ impl ZipFactory {
         zip_path: Option<String>,
         config: &ZipStreamConfig,
     ) -> Result<ZipFile, Error> {
+        reject_network_or_device_path(source)?;
         for matcher in &self.matchers {
             if let Some(source) = matcher.make(source)? {
                 return ZipFile::new(source, zip_path);
@@ -499,7 +566,7 @@ impl ZipFactory {
             Arc::new(RemoteSource::new(source, config.to_remote_policy())?)
         } else {
             match std::fs::symlink_metadata(source) {
-                Ok(_) => Arc::new(LocalSource::new(source, config.allowed_roots.clone())),
+                Ok(_) => Arc::new(LocalSource::new(source, config.allowed_roots.clone())?),
                 Err(error) if error.kind() == std::io::ErrorKind::NotFound => {
                     Arc::new(RawSource::new(source.to_owned()))
                 }

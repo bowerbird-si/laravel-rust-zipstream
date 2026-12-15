@@ -3,11 +3,12 @@
 use std::{net::IpAddr, sync::Arc, time::Duration};
 
 use bytes::Bytes;
-use futures_util::stream;
+use futures_util::{StreamExt, stream};
 use laravel::{Application, http::Streamed, storage, testing::MakesHttpRequests};
 use laravel_rust_zipstream::{
-    RemoteFetchPolicy, RemoteSource, SourceFuture, SourceStream, Zip, ZipBuilder, ZipFile, ZipSource,
-    ZipStreamAdapterError as Error, ZipStreamConfig, ZipStreamError, is_public_ip, validate_remote_url,
+    ConflictStrategy, DiskSource, LocalSource, RawSource, RemoteFetchPolicy, RemoteSource, SourceFuture,
+    SourceStream, Zip, ZipBuilder, ZipFile, ZipSource, ZipStreamAdapterError as Error, ZipStreamConfig,
+    ZipStreamError, is_public_ip, validate_remote_url,
 };
 
 type Result<T = ()> = std::result::Result<T, Box<dyn std::error::Error>>;
@@ -33,6 +34,7 @@ fn remote_ip_special_ranges_are_blocked() -> Result {
         "100.64.0.1",
         "100.127.255.255",
         "127.0.0.1",
+        "168.63.129.16",
         "169.254.169.254",
         "172.16.0.1",
         "172.31.255.255",
@@ -50,6 +52,7 @@ fn remote_ip_special_ranges_are_blocked() -> Result {
         "::1",
         "::8.8.8.8",
         "::ffff:127.0.0.1",
+        "::ffff:168.63.129.16",
         "::ffff:169.254.169.254",
         "64:ff9b::0808:0808",
         "64:ff9b:1::1",
@@ -353,5 +356,360 @@ async fn failed_save_preserves_previous_files_and_never_completes_callback() -> 
     ));
     assert_eq!(std::fs::read(target)?, b"previous output");
     assert_eq!(std::fs::read(cache)?, b"previous cache");
+    Ok(())
+}
+
+#[test]
+fn rejects_oversized_queued_payloads_and_comments() -> Result {
+    let mut config = ZipStreamConfig::default();
+    config.max_entry_size = Some(3);
+    config.max_total_size = Some(5);
+    assert!(matches!(
+        ZipBuilder::new(config.clone()).add_raw("abcd", "a"),
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_entry_size",
+            max: 3
+        }))
+    ));
+    assert!(matches!(
+        ZipBuilder::new(config).add_raw("abc", "a")?.add_raw("def", "b"),
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_total_size",
+            max: 5
+        }))
+    ));
+    let mut file = ZipFile::new(Arc::new(RawSource::new("x")), Some("x".into()))?;
+    let comment = "a".repeat(65_536);
+    file.set_comment(comment.clone());
+    assert!(matches!(
+        Zip::create(None).add_file(file),
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_comment_bytes",
+            max: 65_535
+        }))
+    ));
+    assert!(matches!(
+        Zip::create(None).set_comment(comment),
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_comment_bytes",
+            max: 65_535
+        }))
+    ));
+    assert!(matches!(
+        Zip::create(None).set_comment("PK\x05\x06"),
+        Err(Error::Core(ZipStreamError::InvalidOption {
+            field: "comment",
+            ..
+        }))
+    ));
+    Ok(())
+}
+
+#[tokio::test]
+async fn metadata_and_known_payload_budgets_account_for_conflicts() -> Result {
+    let mut config = ZipStreamConfig::default();
+    config.max_metadata_bytes = 97;
+    config.max_entry_size = Some(10);
+    config.max_total_size = Some(4);
+    let mut first = ZipFile::new(Arc::new(RawSource::new("four")), Some("a".into()))?;
+    first.set_comment("xy");
+    let mut replacement = ZipFile::new(Arc::new(RawSource::new("xx")), Some("A".into()))?;
+    replacement.set_filesize(2).set_comment("x");
+    let mut builder = ZipBuilder::new(config.clone())
+        .add_file(first.clone())?
+        .add_raw("skipped payload", "A")?
+        .add_directory("d")?
+        .add_directory("D")?;
+    assert_eq!(builder.files()[0].filesize(), Some(4));
+    assert!(builder.has_directory("D"));
+    assert!(!builder.has("D"));
+    assert!(builder.predict_size().await?.is_some());
+    assert!(matches!(
+        builder.set_comment("a"),
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_metadata_bytes",
+            max: 97
+        }))
+    ));
+
+    config.conflict_strategy = ConflictStrategy::Replace;
+    let mut builder = ZipBuilder::new(config)
+        .add_file(first)?
+        .add_file(replacement)?
+        .add_raw("hi", "b")?
+        .set_comment("ab")?;
+    assert_eq!(builder.files()[0].zip_path(), "A");
+    assert_eq!(builder.files()[0].filesize(), Some(2));
+    assert!(builder.predict_size().await?.is_some());
+    assert!(matches!(
+        builder.add_directory("d"),
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_metadata_bytes",
+            max: 97
+        }))
+    ));
+
+    let mut config = ZipStreamConfig::default();
+    config.max_metadata_bytes = 47;
+    let builder = ZipBuilder::new(config).add_raw("x", "a")?;
+    assert!(matches!(
+        builder.add_raw("y", "b"),
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_metadata_bytes",
+            max: 47
+        }))
+    ));
+    Ok(())
+}
+
+#[tokio::test]
+async fn sources_reject_invalid_chunks_before_opening() -> Result {
+    let app = Application::configure().create();
+    let disk = app
+        .scope(async || storage::fake("local"))
+        .await
+        .map_err(|error| error.to_string())?;
+    let sources: [&dyn ZipSource; 3] = [
+        &LocalSource::new("missing.txt", Vec::new())?,
+        &DiskSource::new((*disk).clone(), "missing.txt"),
+        &RemoteSource::new(
+            "https://example.com/file",
+            RemoteFetchPolicy::default().enabled(true),
+        )?,
+    ];
+    for source in sources {
+        for size in [4095, 1_048_577, usize::MAX] {
+            assert!(matches!(
+                source.open_stream(size, None).await,
+                Err(Error::Core(ZipStreamError::InvalidOption {
+                    field: "chunk_size",
+                    reason: "must be between 4096 and 1048576 bytes",
+                }))
+            ));
+        }
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn local_source_rechecks_byte_limit_as_file_grows() -> Result {
+    use std::io::Write;
+
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("growing");
+    std::fs::write(&path, "abc")?;
+    let source = LocalSource::new(&path, Vec::new())?;
+    let mut body = source.open_stream(4096, Some(5)).await?;
+    assert_eq!(body.next().await.transpose()?, Some(Bytes::from_static(b"abc")));
+    std::fs::OpenOptions::new()
+        .append(true)
+        .open(path)?
+        .write_all(b"def")?;
+    assert!(matches!(
+        body.next().await,
+        Some(Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_entry_size",
+            max: 5
+        })))
+    ));
+    assert!(body.next().await.is_none());
+    Ok(())
+}
+
+#[tokio::test]
+async fn storage_sources_and_sinks_require_application_context() -> Result {
+    let app = Application::configure().create();
+    let disk = app
+        .scope(async || storage::fake("local"))
+        .await
+        .map_err(|error| error.to_string())?;
+    let disk = (*disk).clone();
+    let source = DiskSource::new(disk.clone(), "file.txt");
+    let expected = "an active Laravel application context is required for storage disk operations";
+    assert!(matches!(source.calculate_size().await, Err(Error::Storage(message)) if message == expected));
+    assert!(
+        matches!(source.open_stream(4096, None).await, Err(Error::Storage(message)) if message == expected)
+    );
+    assert!(matches!(
+        Zip::create(None).add_raw("x", "a")?.save_to_disk(disk, "").await,
+        Err(Error::Storage(message)) if message == expected
+    ));
+    Ok(())
+}
+
+#[tokio::test]
+async fn rejects_network_and_device_paths_before_io() -> Result {
+    for path in [
+        r"\\server\share\file.txt",
+        r"\\?\C:\file.txt",
+        r"\\.\pipe\foo",
+        "//server/share/file.txt",
+    ] {
+        assert!(matches!(
+            LocalSource::new(path, Vec::new()),
+            Err(Error::PathOutsideAllowedRoots)
+        ));
+        assert!(matches!(
+            Zip::create(None).add(path, Some("file.txt".into())),
+            Err(Error::PathOutsideAllowedRoots)
+        ));
+        assert!(matches!(
+            Zip::create(None).cache(path),
+            Err(Error::PathOutsideAllowedRoots)
+        ));
+        assert!(matches!(
+            Zip::create(None).save_to(path).await,
+            Err(Error::PathOutsideAllowedRoots)
+        ));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn rejects_unsafe_saved_archive_names() -> Result {
+    let temp = tempfile::tempdir()?;
+    let app = Application::configure().create();
+    let disk = app
+        .scope(async || storage::fake("local"))
+        .await
+        .map_err(|error| error.to_string())?;
+    for name in [
+        "report.",
+        "report ",
+        "dir./file.txt",
+        "CON",
+        "con.txt",
+        "NUL.tar.gz",
+        "LPT1.pdf",
+        "com9",
+    ] {
+        assert!(matches!(
+            Zip::create(Some(name)).save_to(temp.path()).await,
+            Err(Error::NotWritable)
+        ));
+        assert!(matches!(
+            Zip::create(Some(name)).save_to_disk((*disk).clone(), "").await,
+            Err(Error::NotWritable)
+        ));
+    }
+    for name in [
+        "report.",
+        "report ",
+        "CON",
+        "con.txt",
+        "NUL.tar.gz",
+        "LPT1.pdf",
+        "com9",
+    ] {
+        assert!(matches!(
+            Zip::create(None).cache(temp.path().join(name)),
+            Err(Error::NotWritable)
+        ));
+    }
+    Ok(())
+}
+
+#[tokio::test]
+async fn response_rejects_definitive_prediction_failure() -> Result {
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("source");
+    std::fs::write(&path, "four")?;
+    let mut config = ZipStreamConfig::default();
+    config.max_entry_size = Some(3);
+    let mut file = ZipFile::new(Arc::new(LocalSource::new(path, Vec::new())?), None)?;
+    file.set_filesize(None);
+    assert!(matches!(
+        ZipBuilder::new(config).add_file(file)?.response().await,
+        Err(Error::Core(ZipStreamError::LimitExceeded {
+            limit: "max_entry_size",
+            max: 3
+        }))
+    ));
+    Ok(())
+}
+
+#[tokio::test]
+async fn oversized_storage_object_is_rejected_before_read_through_promotion() -> Result {
+    use laravel::config::filesystems::{Filesystems, LocalDisk, ReadThroughDisk};
+
+    let primary = tempfile::tempdir()?;
+    let fallback = tempfile::tempdir()?;
+    std::fs::write(fallback.path().join("file.txt"), "oversized")?;
+    let primary_disk = LocalDisk::new(primary.path());
+    let fallback_disk = LocalDisk::new(fallback.path());
+    let app = Application::configure()
+        .with_config(move |config, _| {
+            let disks = config.section_mut::<Filesystems>();
+            disks.add_disk("primary", primary_disk.clone());
+            disks.add_disk("fallback", fallback_disk.clone());
+            disks.add_disk(
+                "combined",
+                ReadThroughDisk::new("primary", "fallback").throw_on_promotion_failure(),
+            );
+        })
+        .create();
+    app.scope(async || -> Result {
+        let disk = storage::disk("combined").map_err(|error| error.to_string())?;
+        let source = DiskSource::new(disk, "file.txt");
+        assert!(matches!(
+            source.open_stream(4096, Some(3)).await,
+            Err(Error::Core(ZipStreamError::LimitExceeded {
+                limit: "max_entry_size",
+                max: 3
+            }))
+        ));
+        assert!(!primary.path().join("file.txt").exists());
+        let mut allowed = source.open_stream(4096, Some(9)).await?;
+        assert_eq!(
+            allowed.next().await.transpose()?,
+            Some(Bytes::from_static(b"oversized"))
+        );
+        assert!(primary.path().join("file.txt").is_file());
+        Ok(())
+    })
+    .await
+}
+
+#[tokio::test]
+async fn declared_filesize_rejects_a_source_that_grew() -> Result {
+    let dir = tempfile::tempdir()?;
+    let path = dir.path().join("local");
+    std::fs::write(&path, "abc")?;
+    let mut file = ZipFile::new(Arc::new(LocalSource::new(&path, Vec::new())?), None)?;
+    file.set_filesize(3);
+    let builder = Zip::create(None).add_file(file)?;
+    std::fs::write(path, "abcd")?;
+    assert!(matches!(
+        builder.save_to(dir.path()).await,
+        Err(Error::Core(ZipStreamError::FileSizeIncorrect {
+            expected: 3,
+            actual: 4
+        }))
+    ));
+    assert!(!dir.path().join("download.zip").exists());
+    Ok(())
+}
+
+#[tokio::test]
+async fn response_can_opt_into_public_caching() -> Result {
+    async fn download() -> laravel::Result<Streamed> {
+        Ok(Zip::create(None)
+            .public_cache(true)
+            .add_raw("test", "test.txt")?
+            .response()
+            .await?)
+    }
+
+    let app = Application::configure()
+        .with_routing(|routes, _| {
+            routes.routes(|router| {
+                router.get("/download", download);
+            });
+        })
+        .create();
+    let response = app.get("/download").await;
+    response.assert_ok();
+    assert_eq!(response.header("pragma"), Some("public"));
+    assert_eq!(response.header("cache-control"), Some("public, must-revalidate"));
     Ok(())
 }

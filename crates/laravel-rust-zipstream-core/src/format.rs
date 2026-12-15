@@ -71,12 +71,22 @@ impl Layout {
 
 impl EntryHeader<'_> {
     pub(crate) fn layout(&self, meta: PrecalculatedMeta, local: bool) -> Result<Layout, ZipStreamError> {
-        let force = local && self.zero_header && self.zip64;
-        let fields = [
-            (force || meta.uncompressed_size > MAX_32).then_some(meta.uncompressed_size),
-            (force || meta.compressed_size > MAX_32).then_some(meta.compressed_size),
-            (self.offset > MAX_32).then_some(self.offset),
-        ];
+        let large_original = meta.uncompressed_size >= MAX_32;
+        let large_compressed = meta.compressed_size >= MAX_32;
+        let fields = if local {
+            let include_sizes = (self.zero_header && self.zip64) || large_original || large_compressed;
+            [
+                include_sizes.then_some(meta.uncompressed_size),
+                include_sizes.then_some(meta.compressed_size),
+                None,
+            ]
+        } else {
+            [
+                large_original.then_some(meta.uncompressed_size),
+                large_compressed.then_some(meta.compressed_size),
+                (self.offset >= MAX_32).then_some(self.offset),
+            ]
+        };
         let needs_zip64 = fields.iter().any(Option::is_some);
         if needs_zip64 && !self.zip64 {
             return Err(ZipStreamError::Overflow { context: "ZIP entry" });
@@ -140,7 +150,7 @@ impl EntryHeader<'_> {
         let mut out = Vec::with_capacity(self.central_size(layout) as usize);
         u32_le(&mut out, 0x0201_4b50);
         u16_le(&mut out, VERSION_MADE_BY);
-        self.common(&mut out, local.version, meta, layout);
+        self.common(&mut out, local.version.max(layout.version), meta, layout);
         u16_le(&mut out, layout.extra_size() as u16);
         u16_le(&mut out, self.comment.len() as u16);
         u16_le(&mut out, 0);
@@ -171,21 +181,30 @@ impl<'a> EndRecords<'a> {
         enabled: bool,
         comment: &'a str,
     ) -> Result<Self, ZipStreamError> {
-        let zip64 = entries >= MAX_16 || offset > MAX_32 || size > MAX_32;
+        let zip64 = entries >= MAX_16 || offset >= MAX_32 || size >= MAX_32;
         if zip64 && !enabled {
             return Err(ZipStreamError::Overflow {
                 context: "central directory",
             });
         }
         let central_end = add(offset, size, "end of central directory")?;
-        Ok(Self {
+        let records = Self {
             entries,
             offset,
             size,
             central_end,
             zip64,
             comment,
-        })
+        };
+        let mut eocd = Vec::with_capacity(22 + comment.len());
+        records.emit_eocd(&mut eocd);
+        if eocd[4..].windows(4).any(|window| window == b"PK\x05\x06") {
+            return Err(ZipStreamError::InvalidOption {
+                field: "comment",
+                reason: "must not form a ZIP end-of-central-directory signature",
+            });
+        }
+        Ok(records)
     }
 
     pub(crate) fn total(&self) -> Result<u64, ZipStreamError> {
@@ -214,6 +233,10 @@ impl<'a> EndRecords<'a> {
             u32_le(out, 1);
         }
 
+        self.emit_eocd(out);
+    }
+
+    fn emit_eocd(&self, out: &mut Vec<u8>) {
         u32_le(out, 0x0605_4b50);
         u16_le(out, 0);
         u16_le(out, 0);
@@ -261,18 +284,92 @@ mod tests {
         assert_eq!(&central_record[6..8], &VERSION_ZIP64.to_le_bytes());
         assert_eq!(&central_record[20..28], &[0xff; 8]);
         assert_eq!(&central_record[42..46], &[0xff; 4]);
-        for extra in [&local_record[31..59], &central_record[47..75]] {
-            assert_eq!(&extra[..4], &[1, 0, 24, 0]);
+        let local_extra = &local_record[31..];
+        let central_extra = &central_record[47..];
+        assert_eq!(&local_extra[..4], &[1, 0, 16, 0]);
+        assert_eq!(&central_extra[..4], &[1, 0, 24, 0]);
+        for extra in [local_extra, central_extra] {
             assert_eq!(&extra[4..12], &(size + 1).to_le_bytes());
             assert_eq!(&extra[12..20], &size.to_le_bytes());
-            assert_eq!(&extra[20..28], &(size + 2).to_le_bytes());
         }
+        assert_eq!(&local_extra[20..], &[0x53, 0x56, 0, 0]);
+        assert_eq!(&central_extra[20..], &(size + 2).to_le_bytes());
         let mut descriptor = Vec::new();
         local.descriptor(&mut descriptor, meta);
         assert_eq!(descriptor.len(), 24);
         assert_eq!(&descriptor[..4], &0x0807_4b50_u32.to_le_bytes());
         assert_eq!(&descriptor[8..16], &size.to_le_bytes());
         assert_eq!(&descriptor[16..24], &(size + 1).to_le_bytes());
+        Ok(())
+    }
+
+    #[test]
+    fn zip64_sentinel_sizes_encode_both_local_fields_and_only_required_central_fields()
+    -> Result<(), ZipStreamError> {
+        let mut header = EntryHeader {
+            name: "x",
+            comment: "",
+            time: DosDateTime {
+                dos_time: 0,
+                dos_date: 33,
+            },
+            method: CompressionMethod::Deflate,
+            zero_header: false,
+            zip64: true,
+            offset: MAX_32,
+        };
+        for (original, compressed, central_sizes) in
+            [(MAX_32, 123, (u32::MAX, 123)), (123, MAX_32, (123, u32::MAX))]
+        {
+            let meta = PrecalculatedMeta {
+                crc32: 7,
+                uncompressed_size: original,
+                compressed_size: compressed,
+            };
+            let local = header.layout(meta, true)?;
+            let central = header.layout(meta, false)?;
+            let mut record = Vec::new();
+            header.local(&mut record, &local, meta);
+            assert_eq!(record.len() as u64, header.local_size(&local));
+            assert_eq!(&record[4..6], &VERSION_ZIP64.to_le_bytes());
+            assert_eq!(&record[18..26], &[0xff; 8]);
+            assert_eq!(&record[31..35], &[1, 0, 16, 0]);
+            assert_eq!(&record[35..43], &original.to_le_bytes());
+            assert_eq!(&record[43..51], &compressed.to_le_bytes());
+            assert_eq!(&record[51..], &[0x53, 0x56, 0, 0]);
+
+            let record = header.central(&central, &local, meta);
+            assert_eq!(record.len() as u64, header.central_size(&central));
+            assert_eq!(&record[20..24], &central_sizes.1.to_le_bytes());
+            assert_eq!(&record[24..28], &central_sizes.0.to_le_bytes());
+            assert_eq!(&record[42..46], &[0xff; 4]);
+            assert_eq!(&record[47..51], &[1, 0, 16, 0]);
+            assert_eq!(&record[51..59], &MAX_32.to_le_bytes());
+            assert_eq!(&record[59..67], &header.offset.to_le_bytes());
+        }
+        let small = PrecalculatedMeta::default();
+        let local = header.layout(small, true)?;
+        assert_eq!(local.extra_size(), 0);
+        let central = header.layout(small, false)?;
+        let record = header.central(&central, &local, small);
+        assert_eq!(&record[6..8], &VERSION_ZIP64.to_le_bytes());
+        assert_eq!(&record[47..51], &[1, 0, 8, 0]);
+        assert_eq!(&record[51..59], &MAX_32.to_le_bytes());
+        header.zip64 = false;
+        assert!(matches!(
+            header.layout(small, false),
+            Err(ZipStreamError::Overflow { .. })
+        ));
+        assert!(matches!(
+            header.layout(
+                PrecalculatedMeta {
+                    uncompressed_size: MAX_32,
+                    ..small
+                },
+                true
+            ),
+            Err(ZipStreamError::Overflow { .. })
+        ));
         Ok(())
     }
 
@@ -297,5 +394,16 @@ mod tests {
             Err(ZipStreamError::Overflow { .. })
         ));
         Ok(())
+    }
+
+    #[test]
+    fn end_records_reject_signature_spanning_comment_length_and_body() {
+        let mut comment = String::with_capacity(0x4b50);
+        comment.push_str("\u{0005}\u{0006}");
+        comment.extend(std::iter::repeat_n('a', 0x4b50 - 2));
+        assert!(matches!(
+            EndRecords::new(0, 0, 0, true, &comment),
+            Err(ZipStreamError::InvalidOption { field: "comment", .. })
+        ));
     }
 }

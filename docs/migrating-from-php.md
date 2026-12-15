@@ -31,7 +31,7 @@ pub async fn download() -> laravel::Result<Streamed> {
         .add_raw("Quarterly report", "report.txt")?
         .add_from_disk(s3, "exports/summary.csv", Some("summary.csv".into()))?
         .add_directory("notes")?
-        .set_comment("Q1 export")
+        .set_comment("Q1 export")?
         .response()
         .await?;
     Ok(response)
@@ -48,10 +48,10 @@ pub async fn download() -> laravel::Result<Streamed> {
 | `Builder::add($source, $zipPath)` | `ZipBuilder::add(source, zip_path)` |
 | `Builder::addFromDisk($disk, $path, $zipPath)` | `ZipBuilder::add_from_disk(disk, path, zip_path)` or `add_from_disk_name(name, path, zip_path)` |
 | `Builder::addDirectory($name)` | `ZipBuilder::add_directory(name)` |
-| `Builder::has($zipPath)` | `ZipBuilder::has(zip_path)` |
-| `Builder::setComment($comment)` / `getComment()` | `ZipBuilder::set_comment(comment)` / `comment()` |
+| `Builder::has($zipPath)` | `ZipBuilder::has(zip_path)` for files. Use `has_directory(name)` for directories. |
+| `Builder::setComment($comment)` / `getComment()` | `ZipBuilder::set_comment(comment)?` / `comment()` |
 | `Builder::setMeta($meta)` / `getMeta()` | `ZipBuilder::set_meta(meta)` / `meta()` |
-| `Builder::getFingerprint()` | `ZipBuilder::fingerprint()` |
+| `Builder::getFingerprint()` | `ZipBuilder::fingerprint().await?` |
 | `Builder::canPredictZipSize()` | `ZipBuilder::can_predict_zip_size()` |
 | `Builder::response()` / `toResponse($req)` | `ZipBuilder::response().await` |
 | `Builder::saveTo($dir)` / `saveToDisk($disk, $dir)` | `ZipBuilder::save_to(dir).await` / `save_to_disk(disk, dir).await` |
@@ -76,9 +76,15 @@ pub async fn download() -> laravel::Result<Streamed> {
 
 ## Deliberate differences from PHP
 
-- **Entry name validation (`core.entry_name_sanitization`):** Unsafe entry paths (`..`, `.`, backslashes, Windows drive prefixes, NUL bytes, ASCII control characters, Windows-illegal characters, empty names) fail closed with `ZipStreamError::InvalidEntryName` instead of being accepted into the archive.
-- **Remote HTTP sources (`builder.add_remote_http`):** Remote URL fetching is disabled by default (`ZIPSTREAM_ALLOW_REMOTE_FILES=false`). When enabled, the adapter requires HTTPS by default, validates host allowlists, rejects non-public IPs, pins DNS results, and re-validates every redirect hop. See [Security](security.md).
-- **S3 storage (`source.standalone_s3_uri`):** Standalone `s3://bucket/key` URIs and `aws_anonymous_client` are replaced by Laravel for Rust's `laravel::storage::Disk` via `add_from_disk`, `save_to_disk`, and `cache_to_disk`.
-- **No external handoff sidecar (`handoff.external_server_and_commands`):** Because Laravel for Rust streams archives asynchronously on Tokio in bounded memory without tying up a blocking worker pool, `handoff()`, the Go sidecar / Cloudflare Worker drivers, the handoff callback route, `ZipHandedOff` / `ZipHandoffComplete`, and the `zipstream:*` Artisan commands are omitted.
-- **DEFLATE bytes:** `flate2` (`miniz_oxide`) can emit different compressed byte sequences than PHP's zlib while extracting to the exact same bytes and CRC32.
-- **Errors are typed values:** PHP exceptions map to `ZipStreamError` (core) and `ZipStreamAdapterError` (adapter). See [Troubleshooting](troubleshooting.md) for every error variant.
+- **`core.entry_name_sanitization`** rejects traversal segments, backslashes, Windows drive prefixes, NUL bytes, ASCII control characters, empty names, Windows-illegal punctuation, trailing dots or spaces, and reserved Windows device stems. The core returns `ZipStreamError::InvalidEntryName`. The builder wraps it in `ZipStreamAdapterError::Core`.
+- **`core.http_cache_headers`** defaults to `Cache-Control: private, no-store` for downloads. Use `public_cache(true)` to emit PHP's `Pragma: public` and `Cache-Control: public, must-revalidate`.
+- **`core.psr7_and_header_callback`** uses Rust `Read` or async `Stream` sources and returns HTTP header tuples from `build_http_headers`.
+- **`builder.add_remote_http`** requires explicit opt-in via `ZIPSTREAM_ALLOW_REMOTE_FILES`. Each hop checks the scheme, optional hostname allowlist, and resolved IP addresses. Limits on remote payload bytes are configurable via `ZIPSTREAM_MAX_ENTRY_SIZE` and `ZIPSTREAM_MAX_TOTAL_SIZE`, both unset by default.
+- **`builder.ascii_filename_transliteration`** uses `deunicode` for ASCII filenames. Some characters map differently from Laravel's `Str::ascii()`.
+- **`builder.file_options_and_filesize`** treats `set_filesize()` as an exact length. A shorter or longer source fails, including when a source grows after size prediction.
+- **`builder.process_and_custom_sinks`** streams through `response()`, `save_to()`, and `save_to_disk()`. Use `ZipArchiveEncoder` to write to a custom sink.
+- **`source.standalone_s3_uri`** uses a Laravel Storage S3 disk with `add_from_disk`, `save_to_disk`, or `cache_to_disk`.
+- **`handoff.external_server_and_commands`** streams in-process on Tokio. The external handoff drivers, callback route, events, and Artisan commands are omitted.
+- **DEFLATE output** uses the pure-Rust `flate2` backend. Compressed bytes may differ from PHP's zlib output while preserving the original payload and CRC32.
+
+PHP exceptions map to typed Rust errors. See [Troubleshooting](troubleshooting.md) for all variants.

@@ -37,7 +37,7 @@ async fn download_invoices_recipe() -> laravel::Result<Streamed> {
     let disk = storage::disk("s3")?;
     let cache = storage::disk("local")?;
     let response = Zip::create(Some("invoices.zip"))
-        .set_comment("Generated invoice export")
+        .set_comment("Generated invoice export")?
         .add_from_disk(disk.clone(), "invoices/inv-001.pdf", Some("inv-001.pdf".into()))?
         .add_from_disk(disk, "invoices/inv-002.pdf", Some("inv-002.pdf".into()))?
         .cache_to_disk(cache, "exports/invoices.zip")

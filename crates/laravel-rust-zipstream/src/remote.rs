@@ -31,6 +31,8 @@ pub struct RemoteFetchPolicy {
     pub allow_http: bool,
     /// Exact hostnames or subdomain suffixes prefixed with a dot.
     pub allowed_hosts: Vec<String>,
+    /// Additional destination addresses to reject, including their IPv4-mapped forms.
+    pub denied_ips: Vec<IpAddr>,
     /// DNS and TCP/TLS connection timeout.
     pub connect_timeout: Duration,
     /// Idle read timeout.
@@ -47,6 +49,7 @@ impl Default for RemoteFetchPolicy {
             enabled: false,
             allow_http: false,
             allowed_hosts: Vec::new(),
+            denied_ips: Vec::new(),
             connect_timeout: Duration::from_secs(5),
             read_timeout: Duration::from_secs(30),
             max_redirects: 5,
@@ -72,6 +75,30 @@ impl RemoteFetchPolicy {
     pub fn allowed_hosts(mut self, allowed_hosts: Vec<String>) -> Self {
         self.allowed_hosts = allowed_hosts;
         self
+    }
+
+    /// Blocks additional addresses for PHP's `HttpFile`, even if they are publicly routable.
+    ///
+    /// ```
+    /// use laravel_rust_zipstream::{RemoteFetchPolicy, validate_remote_url};
+    /// let policy = RemoteFetchPolicy::default().enabled(true).denied_ips(vec!["8.8.8.8".parse()?]);
+    /// assert!(validate_remote_url("https://8.8.8.8/file", &policy).is_err());
+    /// # Ok::<(), std::net::AddrParseError>(())
+    /// ```
+    pub fn denied_ips(mut self, denied_ips: Vec<IpAddr>) -> Self {
+        self.denied_ips = denied_ips;
+        self
+    }
+
+    fn check_address(&self, ip: IpAddr) -> Result<(), Error> {
+        if !is_public_ip(ip) {
+            return Err(blocked("address is not public"));
+        }
+        let ip = ip.to_canonical();
+        if self.denied_ips.iter().any(|denied| denied.to_canonical() == ip) {
+            return Err(blocked("address is denied by policy"));
+        }
+        Ok(())
     }
 
     /// Sets the DNS and connection timeout for PHP's `HttpFile`.
@@ -127,6 +154,7 @@ fn is_public_ipv4(ip: Ipv4Addr) -> bool {
         ip.octets(),
         [0 | 10 | 127 | 224..=255, ..]
             | [100, 64..=127, ..]
+            | [168, 63, 129, 16]
             | [169, 254, ..]
             | [172, 16..=31, ..]
             | [192, 0, 0 | 2, _]
@@ -161,8 +189,11 @@ pub fn validate_remote_url(raw: &str, policy: &RemoteFetchPolicy) -> Result<Url,
         Host::Ipv4(ip) => (ip.to_string(), Some(ip.into())),
         Host::Ipv6(ip) => (ip.to_string(), Some(ip.into())),
     };
-    if host_name.is_empty() || literal.is_some_and(|ip| !is_public_ip(ip)) {
-        return Err(blocked("address is not public"));
+    if host_name.is_empty() {
+        return Err(blocked("missing hostname"));
+    }
+    if let Some(ip) = literal {
+        policy.check_address(ip)?;
     }
     if !policy.allowed_hosts.is_empty()
         && !policy.allowed_hosts.iter().any(|entry| {
@@ -204,15 +235,18 @@ async fn resolve_and_validate(url: &Url, policy: &RemoteFetchPolicy) -> Result<V
             .map_err(|_| failed("DNS lookup failed"))?
             .collect(),
     };
-    checked_addresses(resolved)
+    checked_addresses(resolved, policy)
 }
 
-fn checked_addresses(resolved: Vec<SocketAddr>) -> Result<Vec<SocketAddr>, Error> {
+fn checked_addresses(
+    resolved: Vec<SocketAddr>,
+    policy: &RemoteFetchPolicy,
+) -> Result<Vec<SocketAddr>, Error> {
     if resolved.is_empty() {
         return Err(failed("DNS lookup returned no addresses"));
     }
-    if resolved.iter().any(|address| !is_public_ip(address.ip())) {
-        return Err(blocked("resolved address is not public"));
+    for address in &resolved {
+        policy.check_address(address.ip())?;
     }
     Ok(resolved)
 }
@@ -395,12 +429,44 @@ mod tests {
     fn rejects_dns_answers_with_any_non_public_address() -> Result<(), std::net::AddrParseError> {
         let public: SocketAddr = "8.8.8.8:443".parse()?;
         let private: SocketAddr = "127.0.0.1:443".parse()?;
-        assert!(checked_addresses(Vec::new()).is_err());
-        assert_eq!(checked_addresses(vec![public]).ok(), Some(vec![public]));
+        assert!(checked_addresses(Vec::new(), &RemoteFetchPolicy::default()).is_err());
+        assert_eq!(
+            checked_addresses(vec![public], &RemoteFetchPolicy::default()).ok(),
+            Some(vec![public])
+        );
         assert!(matches!(
-            checked_addresses(vec![public, private]),
+            checked_addresses(vec![public, private], &RemoteFetchPolicy::default()),
             Err(Error::SsrfBlocked { .. })
         ));
+        Ok(())
+    }
+
+    #[test]
+    fn rejects_custom_denied_addresses_in_literals_and_dns() -> Result<(), std::net::AddrParseError> {
+        let policy = RemoteFetchPolicy::default()
+            .enabled(true)
+            .denied_ips(vec!["8.8.8.8".parse()?, "2606:4700::1111".parse()?]);
+        for url in [
+            "https://8.8.8.8/file",
+            "https://[::ffff:8.8.8.8]/file",
+            "https://[2606:4700::1111]/file",
+        ] {
+            assert!(matches!(
+                validate_remote_url(url, &policy),
+                Err(Error::SsrfBlocked { .. })
+            ));
+        }
+        let allowed = "1.1.1.1:443".parse()?;
+        for blocked in ["8.8.8.8:443", "[::ffff:8.8.8.8]:443", "[2606:4700::1111]:443"] {
+            assert!(matches!(
+                checked_addresses(vec![allowed, blocked.parse()?], &policy),
+                Err(Error::SsrfBlocked { .. })
+            ));
+        }
+        assert_eq!(
+            checked_addresses(vec![allowed], &policy).ok(),
+            Some(vec![allowed])
+        );
         Ok(())
     }
 

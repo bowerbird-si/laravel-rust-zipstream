@@ -20,6 +20,7 @@ Registering `ZipStreamServiceProvider` loads `ZipStreamConfig` from environment 
 | `ZIPSTREAM_ALLOW_INSECURE_HTTP` | `allow_insecure_http_remote_files` | `false` | HTTPS-only default for `HttpFile` |
 | `ZIPSTREAM_ALLOWED_REMOTE_HOSTS` | `allowed_remote_hosts` | empty | Comma-separated host allowlist |
 | `ZIPSTREAM_ALLOWED_ROOTS` | `allowed_roots` | empty | Comma-separated local directory roots |
+| `ZIPSTREAM_MAX_METADATA_BYTES` | `max_metadata_bytes` | `16777216` | Central directory records and archive comment budget |
 | `ZIPSTREAM_MAX_ENTRIES` | `max_entries` | `100000` | Entry count cap |
 | `ZIPSTREAM_MAX_ENTRY_SIZE` | `max_entry_size` | unset | Per-entry uncompressed byte cap |
 | `ZIPSTREAM_MAX_TOTAL_SIZE` | `max_total_size` | unset | Archive uncompressed byte cap |
@@ -78,11 +79,14 @@ With `case_insensitive_conflicts = true` (the default), `Report.txt` and `report
 
 Remote HTTP/HTTPS sources are disabled by default (`allow_remote_files = false`). To enable them safely, set `allow_remote_files = true` and restrict `allowed_remote_hosts` to exact hostnames or dot-prefixed domain suffixes (for example `.cdn.example.com`). See [Security](security.md) for every SSRF check applied on each connection and redirect hop.
 
+For a deployment that routes public IPs internally, build a `RemoteFetchPolicy` with `.denied_ips(Vec<IpAddr>)`. Pass it to `RemoteSource::new`, wrap the source in a `ZipFile`, and queue it with `ZipBuilder::add_file`. The deny list applies to literal addresses and DNS results on every hop.
+
 ## Error handling on invalid config
 
 `ZipStreamConfig::validate()` returns `ConfigError` when:
 
 - Any `ZIPSTREAM_*` environment variable cannot be parsed as its expected type.
 - `deflate_level` is outside `0..=9`.
+- `max_metadata_bytes` is zero.
 - `chunk_size` is outside `4096..=1_048_576`.
 - `remote_connect_timeout` or `remote_read_timeout` is zero.

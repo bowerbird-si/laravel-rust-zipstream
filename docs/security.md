@@ -8,17 +8,19 @@ Review the trust boundaries, zip-slip prevention, SSRF guards, local filesystem 
 
 ## Path traversal and zip-slip prevention
 
-Every file and directory path passes through `sanitize_entry_name` or `sanitize_directory_name` before entering the archive queue or ZIP encoder. Unsafe paths fail closed with `ZipStreamError::InvalidEntryName`:
+Every file and directory path passes through `sanitize_entry_name` or `sanitize_directory_name` before entering the archive queue or ZIP encoder. Unsafe paths return `ZipStreamError::InvalidEntryName` in the core and `ZipStreamAdapterError::Core(ZipStreamError::InvalidEntryName { .. })` in the builder.
 
-- Rejects `.` and `..` path segments (including trailing-dot and trailing-space variants such as `.. ` and `...`).
+- Rejects `.` and `..` and any segment ending in a dot or space. Rejects Windows device stems `CON`, `PRN`, `AUX`, `NUL`, `COM1`–`COM9`, and `LPT1`–`LPT9`, including case variants and names with extensions.
 - Rejects backslashes (`\`), NUL bytes (`\0`), ASCII control characters (`0x00..=0x1F`, `0x7F`), Windows drive prefixes and colons (`:`), and Windows-illegal characters (`*`, `?`, `"`, `<`, `>`, `|`).
 - Strips leading `/` and collapses repeated `/` only after rejecting unsafe characters and traversal segments.
-- Re-validates every segment after ASCII transliteration (`ascii_filenames = true`) so transliteration can never introduce `.`, `..`, empty segments, or disallowed punctuation.
+- Validates every segment before and after ASCII transliteration (`ascii_filenames = true`).
 - Enforces the ZIP specification's 65,535-byte entry name limit.
 
 ## HTTP download header safety
 
 `build_http_headers` strips `"`, `'`, `\`, `;`, `\r`, `\n`, and ASCII control characters from the archive's `output_name`, trims whitespace, and encodes the result with RFC 5987 `filename*=UTF-8''...`. Control characters or line breaks in `content_type` or `content_disposition` are rejected with `ZipStreamError::InvalidOption`.
+
+Downloads default to `Cache-Control: private, no-store` and omit `Pragma`. For downloads you intend to share via caches, call `public_cache(true)` to emit PHP's `Pragma: public` and `Cache-Control: public, must-revalidate`.
 
 ## Remote HTTP sources and SSRF guards
 
@@ -28,21 +30,25 @@ When you opt in (`allow_remote_files = true`), `RemoteFetchPolicy` enforces:
 
 1. **Scheme restriction:** Only `https://` is permitted by default (`allow_insecure_http_remote_files = false`). Non-HTTP schemes (`file://`, `ftp://`, `gopher://`) and embedded URL credentials (`user:pass@host`) are always rejected.
 2. **Host allowlist:** Set `ZIPSTREAM_ALLOWED_REMOTE_HOSTS` (or `allowed_remote_hosts`) to exact hostnames or dot-prefixed domain suffixes (`.cdn.example.com`) whenever remote origins are known.
-3. **Public IP validation:** Rejects loopback (`127.0.0.0/8`, `::1`), RFC 1918 private networks (`10.0.0.0/8`, `172.16.0.0/12`, `192.168.0.0/16`), CGNAT (`100.64.0.0/10`), link-local and cloud metadata ranges (`169.254.0.0/16`, `fe80::/10`), IPv6 ULA (`fc00::/7`), NAT64, 6to4, multicast, unspecified, documentation, reserved ranges, and IPv4-mapped IPv6 addresses (`::ffff:127.0.0.1`, `::ffff:169.254.169.254`).
-4. **DNS pinning and no-proxy:** Resolves the hostname under `remote_connect_timeout`, fails closed if **any** returned IP is non-public, disables system HTTP proxies (`.no_proxy()`), and pins `reqwest` to the validated `SocketAddr` list so DNS rebinding cannot redirect the connection to an internal host.
-5. **Validated redirects:** Disables automatic redirects and manually follows at most `remote_max_redirects` (default `5`), re-running full URL, scheme, allowlist, DNS, and public-IP checks on every hop.
-6. **Timeouts and byte limits:** Enforces `remote_connect_timeout` (default 5 s), `remote_read_timeout` (default 30 s), identity transfer encoding (no transparent decompression bomb amplification), `Content-Length` pre-checks, and incremental streamed byte counting against `max_entry_size`.
+3. **IP validation.** Rejects loopback, RFC 1918 private networks, CGNAT, link-local, IPv6 ULA, Azure's host-platform IP `168.63.129.16`, and other special-purpose ranges. IPv4-mapped IPv6 addresses are checked against the corresponding IPv4 address. Configure `RemoteFetchPolicy::denied_ips` to block additional addresses, including publicly routable addresses used internally.
+4. **DNS pinning and no-proxy:** Resolves the hostname under `remote_connect_timeout`, fails closed if any returned IP is non-public or denied, disables system HTTP proxies (`.no_proxy()`), and pins `reqwest` to the validated `SocketAddr` list so DNS rebinding cannot redirect the connection to an internal host.
+5. **Validated redirects:** Disables automatic redirects and manually follows at most `remote_max_redirects` (default `5`), re-running full URL, scheme, allowlist, DNS, and IP policy checks on every hop.
+6. **Timeouts and byte limits.** The policy enforces connection and read timeouts and requests identity transfer encoding. When `max_entry_size` or `max_total_size` is configured, the adapter checks announced lengths and counts bytes as it reads. Both limits are unset by default.
 
 ## Local filesystem containment
 
-- **Regular files only:** On Unix, local file reads open with `O_NONBLOCK` and verify `metadata.is_file()` on the opened descriptor so FIFOs, sockets, directories, and device nodes cannot block worker tasks.
-- **Root containment (`allowed_roots`):** Set `ZIPSTREAM_ALLOWED_ROOTS` (or `config.allowed_roots`) whenever local paths come from dynamic data. Both local input sources and `save_to` / `cache` outputs canonicalize paths and reject escapes outside those roots, including via symbolic links. Prefer `add_from_disk` with `laravel::storage::Disk` for application-managed storage.
+- Windows UNC and device namespace prefixes such as `\\server\share`, `//server/share`, `\\?\`, and `\\.\` are rejected before filesystem access. Saved archive names also reject trailing dots or spaces and Windows device stems.
+- Set `ZIPSTREAM_ALLOWED_ROOTS` or `config.allowed_roots` when paths come from dynamic data. Local sources and outputs check canonical paths against the allowed roots.
+- On Unix, direct local reads open without following symlinks in the canonical path and check that the opened file is regular. Non-blocking open prevents a substituted FIFO from hanging the operation.
+- On Unix, local output staging, atomic rename, and cleanup are relative to the same open directory descriptor. The adapter verifies its device and inode against the validated parent. Keep write access to the staging directory limited to trusted users. On non-Unix platforms, local output uses path-based validation and assumes trusted directories and ancestors throughout the write.
+- Laravel Storage operations require an active application context. The adapter checks object metadata before opening a Storage stream and applies any configured byte cap while reading.
 
 ## Limits and bounded memory
 
-- Archives stream through `ZipArchiveEncoder` in reusable fixed-size chunks (`chunk_size`, default 64 KiB, bounded to `4096..=1_048_576`) without buffering entire files or archives in memory.
-- `Limits` enforces `max_entries` (default `100_000`), `max_entry_size`, `max_total_size`, and `max_comment_bytes` using checked 64-bit arithmetic.
-- If a source fails or exceeds a limit mid-stream, streaming terminates without writing an End of Central Directory so ZIP clients detect truncation rather than accepting a silently incomplete archive.
+- Archives stream in chunks of 64 KiB by default. Local, Laravel Storage, and HTTP source APIs reject chunk sizes outside `4096..=1_048_576`.
+- The default entry-count limit is 100,000. The central directory is bounded together with the archive comment by `ZIPSTREAM_MAX_METADATA_BYTES`, which defaults to 16 MiB. Individual names and comments must fit the ZIP format's 65,535-byte fields.
+- Archive comments cannot contain the end-of-central-directory signature `PK\x05\x06`.
+- An entry failure during streaming suppresses the central directory and End of Central Directory (EOCD). Heuristic recovery tools may still scan raw stored payload bytes.
 
 ## What your application must still do
 

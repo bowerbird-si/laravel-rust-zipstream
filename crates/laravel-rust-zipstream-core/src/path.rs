@@ -68,9 +68,25 @@ fn sanitize(raw: &str, ascii: bool, directory: bool) -> Result<String, ZipStream
 }
 
 fn validate_segment(segment: &str) -> Result<(), ZipStreamError> {
-    let trimmed = segment.trim_end_matches(' ');
-    if matches!(trimmed, "" | "." | "..") || segment.trim_end_matches([' ', '.']).is_empty() {
+    if matches!(segment, "" | "." | "..") {
         return Err(invalid_name("empty or traversal segment"));
+    }
+    if segment.ends_with(['.', ' ']) {
+        return Err(invalid_name("segment ends with a dot or space"));
+    }
+    let stem = segment.split('.').next().unwrap_or("").trim_end_matches(' ');
+    let reserved = ["CON", "CONIN$", "CONOUT$", "PRN", "AUX", "NUL"]
+        .iter()
+        .any(|device| stem.eq_ignore_ascii_case(device));
+    let numbered_device = {
+        let mut chars = stem.chars();
+        let last = chars.next_back();
+        let prefix = chars.as_str();
+        matches!(last, Some('1'..='9' | '\u{00b9}' | '\u{00b2}' | '\u{00b3}'))
+            && (prefix.eq_ignore_ascii_case("COM") || prefix.eq_ignore_ascii_case("LPT"))
+    };
+    if reserved || numbered_device {
+        return Err(invalid_name("reserved Windows device name"));
     }
     Ok(())
 }
@@ -80,4 +96,23 @@ fn check_len(len: usize) -> Result<(), ZipStreamError> {
         return Err(invalid_name("exceeds 65535 bytes"));
     }
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn rejects_extended_windows_device_names() {
+        for bad in [
+            "CONIN$",
+            "conout$.txt",
+            "COM\u{00b9}.txt",
+            "LPT\u{00b3}",
+            "com\u{00b2}",
+        ] {
+            assert!(sanitize_entry_name(bad, false).is_err(), "{bad:?}");
+            assert!(sanitize_entry_name(bad, true).is_err(), "{bad:?} (ascii)");
+        }
+    }
 }

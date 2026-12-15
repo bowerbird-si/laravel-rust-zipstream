@@ -47,6 +47,16 @@ fn rejects_unsafe_paths() -> Result {
         "a>b",
         "a|b",
         "a/.. /b",
+        "report.",
+        "report ",
+        "dir./file.txt",
+        "CON",
+        "con.txt",
+        "NUL.tar.gz",
+        "LPT1.pdf",
+        "com9",
+        "dir/AuX .txt",
+        "dir/PRN.txt",
         "a/ . /b/  ",
     ] {
         for ascii in [false, true] {
@@ -61,7 +71,7 @@ fn rejects_unsafe_paths() -> Result {
             }
         }
     }
-    for name in ["．", "．．", "a/．．/x", "\u{10ffff}"] {
+    for name in ["．", "．．", "a/．．/x", "\u{10ffff}", "ＣＯＮ.txt"] {
         assert!(
             matches!(
                 sanitize_entry_name(name, true),
@@ -87,8 +97,8 @@ fn sanitizes_http_filename_and_rejects_control_in_headers() -> Result {
         ..HttpHeaderOptions::default()
     })?;
     assert_eq!(values[1].1, "attachment; filename*=UTF-8''caf%C3%A9.zip");
-    assert_eq!(values[5], ("Content-Length", "125".into()));
-    assert_eq!(values[6], ("X-Accel-Buffering", "no".into()));
+    assert_eq!(values[4], ("Content-Length", "125".into()));
+    assert_eq!(values[5], ("X-Accel-Buffering", "no".into()));
     for value in ["a\r\nInjected: yes", "a\0b", "a\tb"] {
         let options = HttpHeaderOptions {
             content_type: value.into(),
@@ -236,23 +246,27 @@ fn zip64_size_and_offset_prediction() -> Result {
         options: EntryOptions::default(),
         directory: false,
     };
-    let single = [entry("a", max - 35)];
-    assert_eq!(predict_archive_size(&disabled, &single)?, max + 47 + 22);
+    let single = [entry("a", max - 36)];
+    assert_eq!(predict_archive_size(&disabled, &single)?, max - 1 + 47 + 22);
+    assert!(matches!(
+        predict_archive_size(&disabled, &[entry("a", max - 35)]),
+        Err(ZipStreamError::Overflow { .. })
+    ));
 
-    let single = [entry("a", max + 1)];
+    let single = [entry("a", max)];
     assert_eq!(
         predict_archive_size(&options, &single)?,
-        max + 1 + 35 + 20 + 47 + 20 + 76 + 22
+        max + 35 + 20 + 47 + 20 + 76 + 22
     );
     assert!(matches!(
         predict_archive_size(&disabled, &single),
         Err(ZipStreamError::Overflow { .. })
     ));
 
-    let pair = [entry("a", max - 34), entry("b", 0)];
+    let pair = [entry("a", max - 35), entry("b", 0)];
     assert_eq!(
         predict_archive_size(&options, &pair)?,
-        max + 1 + 35 + 12 + 47 * 2 + 12 + 76 + 22
+        max + 35 + 47 * 2 + 12 + 76 + 22
     );
     assert!(matches!(
         predict_archive_size(&disabled, &pair),
@@ -500,5 +514,66 @@ fn sink_failure_closes_writer() -> Result {
     assert!(matches!(result, Err(ZipStreamError::Io(_))));
     assert!(matches!(zip.finish(), Err(ZipStreamError::AlreadyFinished)));
     assert_eq!(zip.into_inner().bytes.len(), 70);
+    Ok(())
+}
+
+#[test]
+fn http_headers_are_private_by_default() -> Result {
+    let headers = build_http_headers(&HttpHeaderOptions::default())?;
+    assert!(headers.contains(&("Cache-Control", "private, no-store".into())));
+    assert!(headers.iter().all(|(name, _)| *name != "Pragma"));
+    Ok(())
+}
+
+#[test]
+fn archive_comment_rejects_embedded_eocd_signature() -> Result {
+    assert!(matches!(
+        ZipArchiveEncoder::new(store_options().comment("prefixPK\x05\x06suffix")),
+        Err(ZipStreamError::InvalidOption {
+            field: "comment",
+            reason: "must not contain the ZIP end-of-central-directory signature",
+        })
+    ));
+    let mut zip = ZipStream::new(Vec::new(), store_options().comment("normal comment"))?;
+    zip.finish()?;
+    assert!(zip.into_inner().ends_with(b"normal comment"));
+    Ok(())
+}
+
+#[test]
+fn limits_total_central_directory_bytes_and_archive_comment() -> Result {
+    let options = store_options().comment("ok").limits(Limits {
+        max_metadata_bytes: 50,
+        ..Limits::default()
+    });
+    let mut encoder = ZipArchiveEncoder::new(options.clone())?;
+    let mut bytes = Vec::new();
+    encoder.add_directory("a", &EntryOptions::default(), &mut bytes)?;
+    assert!(matches!(
+        encoder.add_directory("b", &EntryOptions::default(), &mut bytes),
+        Err(ZipStreamError::LimitExceeded {
+            limit: "max_metadata_bytes",
+            max: 50
+        })
+    ));
+    assert!(matches!(
+        encoder.finish(&mut bytes),
+        Err(ZipStreamError::AlreadyFinished)
+    ));
+    assert!(matches!(
+        predict_archive_size(
+            &options,
+            &[PredictedEntry {
+                name: "x",
+                size: u64::from(u32::MAX),
+                options: EntryOptions::default(),
+                directory: false,
+            }]
+        ),
+        Err(ZipStreamError::LimitExceeded {
+            limit: "max_metadata_bytes",
+            max: 50
+        })
+    ));
     Ok(())
 }

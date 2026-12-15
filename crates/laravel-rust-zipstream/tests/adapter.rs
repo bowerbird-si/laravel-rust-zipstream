@@ -96,8 +96,8 @@ async fn provider_streams_download_with_headers_and_events() -> Result {
         "attachment; filename*=UTF-8''reports.zip"
     );
     assert_eq!(response.headers()["x-accel-buffering"], "no");
-    assert_eq!(response.headers()["pragma"], "public");
-    assert_eq!(response.headers()["cache-control"], "public, must-revalidate");
+    assert!(!response.headers().contains_key("pragma"));
+    assert_eq!(response.headers()["cache-control"], "private, no-store");
     assert_eq!(response.headers()["content-transfer-encoding"], "binary");
     let size: u64 = response.headers()["content-length"].to_str()?.parse()?;
     let bytes = to_bytes(response.into_body(), 8192).await?;
@@ -168,6 +168,23 @@ impl laravel_rust_zipstream::ZipSource for GeneratedSource {
             Ok(contents)
         })
     }
+}
+
+#[tokio::test]
+async fn unresolved_prediction_does_not_stamp_the_first_file() -> Result {
+    let temp = tempfile::tempdir()?;
+    let path = temp.path().join("first.txt");
+    std::fs::write(&path, "first")?;
+    let local = laravel_rust_zipstream::LocalSource::new(path, Vec::new())?;
+    let mut first = ZipFile::new(Arc::new(local), None)?;
+    first.set_filesize(None);
+    let mut builder = Zip::create(None)
+        .add_file(first)?
+        .add_file(ZipFile::new(Arc::new(GeneratedSource), None)?)?;
+    assert!(builder.can_predict_zip_size());
+    assert_eq!(builder.predict_size().await?, None);
+    assert!(builder.files().iter().all(|file| file.filesize().is_none()));
+    Ok(())
 }
 
 #[tokio::test]

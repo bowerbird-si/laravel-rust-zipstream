@@ -107,7 +107,7 @@ fn config_defaults_for_omitted_php_features() -> Result {
     Ok(())
 }
 
-fn builder(input: &Value) -> ZipBuilder {
+fn builder(input: &Value) -> Result<ZipBuilder> {
     let options = &input["config"];
     let mut config = ZipStreamConfig::default();
     config.predict_size = options["predict_size"].as_bool().unwrap_or(config.predict_size);
@@ -126,9 +126,9 @@ fn builder(input: &Value) -> ZipBuilder {
         Some("skip") | None => ConflictStrategy::Skip,
         Some(strategy) => panic!("unexpected strategy {strategy}"),
     };
-    ZipBuilder::new(config)
+    Ok(ZipBuilder::new(config)
         .set_name(text(&input["output_name"]))
-        .set_comment(text(&input["comment"]))
+        .set_comment(text(&input["comment"]))?)
 }
 
 fn add_item(builder: ZipBuilder, item: &Value, dir: &std::path::Path) -> Result<ZipBuilder> {
@@ -187,10 +187,11 @@ fn builder_add_raw_missing_filename() -> Result {
 async fn archive_case(id: &str) -> Result {
     let (input, expected) = fixture(id)?;
     let dir = tempfile::tempdir()?;
-    let mut builder = builder(&input);
+    let mut builder = builder(&input)?;
     for directory in input["directories"].as_array().into_iter().flatten() {
         builder = builder.add_directory(text(directory))?;
-        assert!(builder.has(text(directory)));
+        assert!(!builder.has(text(directory)));
+        assert!(builder.has_directory(text(directory)));
     }
     for item in input["items"].as_array().ok_or("missing items")? {
         builder = add_item(builder, item, dir.path())?;
@@ -301,7 +302,7 @@ async fn builder_save_to_and_cache() -> Result {
         let events = event::fake();
         let size = Arc::new(AtomicU64::new(0));
         let callback = size.clone();
-        let builder = builder(&input).cache(dir.path().join("cache.zip"))?;
+        let builder = builder(&input)?.cache(dir.path().join("cache.zip"))?;
         let item = &input["items"][0];
         let saved = add_item(builder, item, dir.path())?
             .then(move |bytes| callback.store(bytes, Ordering::SeqCst))
@@ -331,24 +332,35 @@ async fn builder_save_to_and_cache() -> Result {
     .await
 }
 
-#[test]
-fn builder_meta_comment_fingerprint() -> Result {
+#[tokio::test]
+async fn builder_meta_comment_fingerprint() -> Result {
     let (input, expected) = fixture("builder-meta-comment-fingerprint")?;
     let meta: BTreeMap<String, String> = serde_json::from_value(input["meta"].clone())?;
     let dir = tempfile::tempdir()?;
-    let mut forward = builder(&input).set_meta(meta.clone());
-    let mut reverse = builder(&input).set_meta(meta.clone());
+    let mut forward = builder(&input)?.set_meta(meta.clone());
+    let mut reverse = builder(&input)?.set_meta(meta.clone());
     let items = input["items"].as_array().ok_or("missing items")?;
     for (first, last) in items.iter().zip(items.iter().rev()) {
         forward = add_item(forward, first, dir.path())?;
         reverse = add_item(reverse, last, dir.path())?;
     }
     assert_eq!(forward.meta(), &meta);
-    let fingerprint = forward.fingerprint()?;
+    let fingerprint = forward.fingerprint().await?;
     assert_eq!(fingerprint, expected["fingerprint"]);
     assert_eq!(
-        fingerprint == reverse.fingerprint()?,
+        fingerprint == reverse.fingerprint().await?,
         expected["order_independent"] == true
     );
+    Ok(())
+}
+
+#[tokio::test]
+async fn builder_fingerprint_serializes_metadata_in_value_order() -> Result {
+    let builder = Zip::create(None).set_meta(BTreeMap::from([
+        ("z".into(), "1".into()),
+        ("a".into(), "2".into()),
+    ]));
+    // PHP: md5('download.zip' . serialize(['z' => '1', 'a' => '2']))
+    assert_eq!(builder.fingerprint().await?, "60b372456e1edc8b01891a8c5b011d21");
     Ok(())
 }

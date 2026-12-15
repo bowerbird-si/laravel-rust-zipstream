@@ -163,7 +163,7 @@ tests = [
 
 [[ability]]
 id = "core.dos_timestamp"
-upstream = "ZipStream Time::dateTimeToDosTime() encodes UTC timestamps to MS-DOS date/time and rejects dates before 1980-01-01"
+upstream = "ZipStream Time::dateTimeToDosTime() encodes UTC timestamps as MS-DOS dates and times, with the Rust port enforcing years 1980..=2107"
 status = "covered"
 core = true
 tests = [
@@ -220,6 +220,25 @@ tests = [
 ]
 
 [[ability]]
+id = "core.http_cache_headers"
+upstream = "ZipStream::sendHttpHeaders() emits Pragma: public and Cache-Control: public, must-revalidate"
+status = "diverged"
+core = true
+tests = [
+  "crates/laravel-rust-zipstream-core/tests/security.rs::http_headers_are_private_by_default",
+  "crates/laravel-rust-zipstream-core/tests/conformance.rs::http_headers_default",
+  "crates/laravel-rust-zipstream/tests/adapter.rs::provider_streams_download_with_headers_and_events",
+]
+reason = "Defaults to Cache-Control: private, no-store without Pragma: public to prevent shared caching of authenticated downloads. Opt in to the PHP headers with public_cache(true)."
+
+[[ability]]
+id = "core.psr7_and_header_callback"
+upstream = "ZipStream accepts PSR-7 StreamInterface sources and a callback for emitting HTTP headers"
+status = "diverged"
+core = false
+reason = "Accepts Rust Read or async Stream sources and returns typed header tuples to the caller."
+
+[[ability]]
 id = "core.finish_lifecycle"
 upstream = "ZipStream rejects further writes or duplicate finish() calls after finishing"
 status = "covered"
@@ -240,7 +259,7 @@ tests = [
   "conformance/cases/zipstream-core.json#core-filename-filter-leading-slashes",
   "crates/laravel-rust-zipstream-core/tests/security.rs::rejects_unsafe_paths",
 ]
-reason = "Rejects path traversal segments ('.', '..'), NUL bytes, control characters, backslashes, Windows drive prefixes, empty names, and Windows-illegal characters instead of silently allowing traversal paths."
+reason = "Rejects path traversal segments ('.', '..'), NUL bytes, control characters, backslashes, Windows drive prefixes, empty names, Windows-illegal characters, trailing dots or spaces, and reserved Windows device stems."
 
 # ---------------------------------------------------------------------------
 # Laravel wrapper configuration (stechstudio/laravel-zipstream 5.15.0)
@@ -361,7 +380,7 @@ tests = [
   "crates/laravel-rust-zipstream/src/remote.rs::fetch_follows_valid_redirects_and_enforces_status_and_hop_limit",
   "crates/laravel-rust-zipstream/src/remote.rs::rejects_announced_and_incremental_body_overages",
 ]
-reason = "Remote HTTP/HTTPS fetching is disabled by default (ZIPSTREAM_ALLOW_REMOTE_FILES=false). When explicitly opted in, connections enforce SSRF IP blocklists, pinned DNS resolution, redirect re-validation, timeouts, and byte limits."
+reason = "Remote HTTP/HTTPS fetching is disabled by default (ZIPSTREAM_ALLOW_REMOTE_FILES=false). When explicitly opted in, connections enforce SSRF IP blocklists, pinned DNS resolution, redirect re-validation, timeouts, and byte limits when configured."
 
 [[ability]]
 id = "builder.add_directory_and_has"
@@ -392,7 +411,7 @@ tests = [
 [[ability]]
 id = "builder.ascii_filename_transliteration"
 upstream = "File::getZipPath() collapses duplicate slashes, strips leading '/', and transliterates non-ASCII characters when ascii_filenames is true"
-status = "covered"
+status = "diverged"
 core = true
 tests = [
   "crates/laravel-rust-zipstream/tests/conformance.rs::builder_ascii_filenames_true",
@@ -400,6 +419,7 @@ tests = [
   "crates/laravel-rust-zipstream/tests/conformance.rs::builder_ascii_filenames_false",
   "conformance/fixtures/laravel-builder.json#builder-ascii-filenames-false",
 ]
+reason = "The Rust port uses deunicode for ASCII transliteration. Some character mappings can differ from Laravel Str::ascii()."
 
 [[ability]]
 id = "builder.size_prediction"
@@ -462,13 +482,22 @@ tests = [
 [[ability]]
 id = "builder.file_options_and_filesize"
 upstream = "File::setFilesize(), setComment(), and per-file compression method override"
-status = "covered"
+status = "diverged"
 core = false
 tests = [
   "crates/laravel-rust-zipstream/tests/adapter.rs::per_file_options_and_nonzero_headers",
+  "crates/laravel-rust-zipstream/tests/security.rs::declared_filesize_rejects_a_source_that_grew",
   "crates/laravel-rust-zipstream/tests/conformance.rs::builder_add_raw_and_local",
   "conformance/fixtures/laravel-builder.json#builder-add-raw-and-local",
 ]
+reason = "File::setFilesize() maps to set_filesize(), which checks the exact length and rejects excess source bytes to prevent silent truncation when a source grows."
+
+[[ability]]
+id = "builder.process_and_custom_sinks"
+upstream = "Builder::process() writes to php://output or a PSR-7 stream through the OutputStream decorator"
+status = "diverged"
+core = false
+reason = "Use response(), save_to(), or save_to_disk() for managed output and ZipArchiveEncoder for custom sinks."
 
 [[ability]]
 id = "builder.custom_file_sources"

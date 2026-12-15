@@ -11,6 +11,8 @@ pub struct HttpHeaderOptions {
     pub content_type: String,
     /// Predicted archive length, when available.
     pub content_length: Option<u64>,
+    /// Whether to send PHP's public cache headers. Defaults to false.
+    pub public_cache: bool,
 }
 
 impl Default for HttpHeaderOptions {
@@ -20,7 +22,21 @@ impl Default for HttpHeaderOptions {
             content_disposition: "attachment".into(),
             content_type: "application/x-zip".into(),
             content_length: None,
+            public_cache: false,
         }
+    }
+}
+
+impl HttpHeaderOptions {
+    /// Opts in to PHP's public download caching headers.
+    ///
+    /// ```
+    /// use laravel_rust_zipstream_core::HttpHeaderOptions;
+    /// assert!(HttpHeaderOptions::default().public_cache(true).public_cache);
+    /// ```
+    pub fn public_cache(mut self, enabled: bool) -> Self {
+        self.public_cache = enabled;
+        self
     }
 }
 
@@ -64,10 +80,14 @@ pub fn build_http_headers(
     let mut headers = vec![
         ("Content-Type", options.content_type.clone()),
         ("Content-Disposition", disposition),
-        ("Pragma", "public".into()),
-        ("Cache-Control", "public, must-revalidate".into()),
-        ("Content-Transfer-Encoding", "binary".into()),
     ];
+    if options.public_cache {
+        headers.push(("Pragma", "public".into()));
+        headers.push(("Cache-Control", "public, must-revalidate".into()));
+    } else {
+        headers.push(("Cache-Control", "private, no-store".into()));
+    }
+    headers.push(("Content-Transfer-Encoding", "binary".into()));
     if let Some(length) = options.content_length {
         headers.push(("Content-Length", length.to_string()));
         headers.push(("X-Accel-Buffering", "no".into()));

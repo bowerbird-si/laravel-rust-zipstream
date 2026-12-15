@@ -22,7 +22,10 @@ mod path;
 mod time;
 mod writer;
 
-pub use config::{ArchiveOptions, CompressionMethod, ConflictStrategy, EntryOptions, Limits, OperationMode};
+pub use config::{
+    ArchiveOptions, CompressionMethod, ConflictStrategy, EntryOptions, Limits, MAX_CHUNK_SIZE,
+    MIN_CHUNK_SIZE, OperationMode, validate_chunk_size,
+};
 pub use conflict::{EntryNameRegistry, NameRegistration};
 pub use encoder::{PrecalculatedMeta, PredictedEntry, ZipArchiveEncoder, predict_archive_size};
 pub use error::ZipStreamError;

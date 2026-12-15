@@ -64,6 +64,9 @@ pub struct ZipStreamConfig {
     /// Maximum queued entries, including directories.
     #[env("ZIPSTREAM_MAX_ENTRIES", default = 100_000)]
     pub max_entries: usize,
+    /// Maximum combined central directory record and archive comment bytes.
+    #[env("ZIPSTREAM_MAX_METADATA_BYTES", default = 16_777_216)]
+    pub max_metadata_bytes: usize,
     /// Maximum uncompressed bytes per entry.
     #[env("ZIPSTREAM_MAX_ENTRY_SIZE")]
     pub max_entry_size: Option<u64>,
@@ -112,6 +115,7 @@ impl ZipStreamConfig {
             .ascii_filenames(self.ascii_filenames)
             .limits(Limits {
                 max_entries: self.max_entries,
+                max_metadata_bytes: self.max_metadata_bytes,
                 max_entry_size: self.max_entry_size,
                 max_total_size: self.max_total_size,
                 chunk_size: self.chunk_size,
@@ -247,6 +251,10 @@ fn invalid_env(env: &Env) -> Option<&'static str> {
         (
             "ZIPSTREAM_MAX_ENTRIES",
             env.get::<usize>("ZIPSTREAM_MAX_ENTRIES").is_some(),
+        ),
+        (
+            "ZIPSTREAM_MAX_METADATA_BYTES",
+            env.get::<usize>("ZIPSTREAM_MAX_METADATA_BYTES").is_some(),
         ),
         (
             "ZIPSTREAM_CHUNK_SIZE",

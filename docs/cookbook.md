@@ -8,6 +8,8 @@ End-to-end recipes for streaming downloads from Laravel routes, zipping Laravel 
 
 **Setup:** Register `ZipStreamServiceProvider` and configure your disk in Laravel's filesystem settings.
 
+Enable the `s3` feature on the application's `laravel-rust` dependency and configure a Storage disk named `s3`.
+
 ```rust
 use laravel::{http::Streamed, storage};
 use laravel_rust_zipstream::Zip;
@@ -15,7 +17,7 @@ use laravel_rust_zipstream::Zip;
 pub async fn download_invoices() -> laravel::Result<Streamed> {
     let disk = storage::disk("s3")?;
     let response = Zip::create(Some("invoices-2026"))
-        .set_comment("Generated invoice export")
+        .set_comment("Generated invoice export")?
         .add_from_disk(disk.clone(), "invoices/inv-001.pdf", Some("inv-001.pdf".into()))?
         .add_from_disk(disk, "invoices/inv-002.pdf", Some("inv-002.pdf".into()))?
         .response()
@@ -24,7 +26,7 @@ pub async fn download_invoices() -> laravel::Result<Streamed> {
 }
 ```
 
-**How it works and pitfalls:** `add_from_disk` reads sizes via `disk.size(path)` for upfront `Content-Length` prediction and streams bytes in bounded chunks through `disk.read_stream(path)`. If you already know each file's byte size from a database row, build a `ZipFile` with `DiskSource` and call `set_filesize(size)` to skip the extra size lookup.
+**How it works and pitfalls:** `add_from_disk` reads sizes via `disk.size(path)` for upfront `Content-Length` prediction and checks metadata before opening `disk.read_stream(path)` and enforces any configured byte cap while reading. If you already know each file's byte size from a database row, build a `ZipFile` with `DiskSource` and call `set_filesize(size)` to skip the size lookup used for prediction.
 
 ## Stream to the client while caching a copy and listening to events
 

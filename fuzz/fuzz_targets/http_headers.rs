@@ -12,6 +12,7 @@ fuzz_target!(|bytes: &[u8]| {
         content_disposition: fields.next().unwrap_or("attachment").into(),
         content_type: fields.next().unwrap_or("application/x-zip").into(),
         content_length: Some(bytes.len() as u64),
+        public_cache: bytes.first().is_some_and(|byte| byte % 2 == 0),
     };
     for options in [
         options,
@@ -21,6 +22,16 @@ fuzz_target!(|bytes: &[u8]| {
         },
     ] {
         if let Ok(headers) = build_http_headers(&options) {
+            let expected = if options.public_cache {
+                "public, must-revalidate"
+            } else {
+                "private, no-store"
+            };
+            assert!(headers.contains(&("Cache-Control", expected.into())));
+            assert_eq!(
+                headers.contains(&("Pragma", "public".into())),
+                options.public_cache
+            );
             for (_, value) in headers {
                 assert!(!value.chars().any(|ch| ch.is_ascii_control()));
             }

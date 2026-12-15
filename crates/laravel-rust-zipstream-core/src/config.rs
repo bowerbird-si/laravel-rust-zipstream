@@ -1,5 +1,10 @@
 use crate::{ZipStreamError, ZipTimestamp, error::invalid};
 
+/// Minimum supported ZIP processing chunk size in bytes.
+pub const MIN_CHUNK_SIZE: usize = 4096;
+/// Maximum supported ZIP processing chunk size in bytes.
+pub const MAX_CHUNK_SIZE: usize = 1_048_576;
+
 /// PHP's `ZipStream\CompressionMethod`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 #[non_exhaustive]
@@ -50,6 +55,8 @@ pub struct Limits {
     pub chunk_size: usize,
     /// Byte limit applied to each entry comment and the archive comment.
     pub max_comment_bytes: usize,
+    /// Maximum combined central directory record and archive comment bytes.
+    pub max_metadata_bytes: usize,
 }
 
 impl Default for Limits {
@@ -60,6 +67,7 @@ impl Default for Limits {
             max_total_size: None,
             chunk_size: 65_536,
             max_comment_bytes: 65_535,
+            max_metadata_bytes: 16 * 1024 * 1024,
         }
     }
 }
@@ -227,17 +235,53 @@ impl EntryOptions {
 
 impl ArchiveOptions {
     pub(crate) fn validate(&self) -> Result<(), ZipStreamError> {
-        if !(4096..=1_048_576).contains(&self.limits.chunk_size) {
-            return Err(invalid("chunk_size", "must be between 4096 and 1048576 bytes"));
+        validate_chunk_size(self.limits.chunk_size)?;
+        if self.limits.max_metadata_bytes == 0 {
+            return Err(invalid("max_metadata_bytes", "must be positive"));
         }
         validate_level(self.default_deflate_level)?;
-        self.validate_comment(&self.comment)
+        self.limits.validate_archive_comment(&self.comment)
     }
+}
 
-    pub(crate) fn validate_comment(&self, comment: &str) -> Result<(), ZipStreamError> {
-        let max = self.limits.max_comment_bytes.min(u16::MAX as usize);
+impl Limits {
+    /// Checks the byte length of PHP's per-entry comment.
+    pub fn validate_entry_comment(&self, comment: &str) -> Result<(), ZipStreamError> {
+        let max = self.max_comment_bytes.min(u16::MAX as usize);
         check_limit(comment.len() as u64, Some(max as u64), "max_comment_bytes")
     }
+
+    /// Checks PHP's archive comment for length and misleading end-of-directory signatures.
+    pub fn validate_archive_comment(&self, comment: &str) -> Result<(), ZipStreamError> {
+        self.validate_entry_comment(comment)?;
+        if comment.as_bytes().windows(4).any(|bytes| bytes == b"PK\x05\x06") {
+            return Err(invalid(
+                "comment",
+                "must not contain the ZIP end-of-central-directory signature",
+            ));
+        }
+        self.check_metadata_size(0, comment.len())
+    }
+
+    /// Checks central directory records together with the archive comment.
+    pub fn check_metadata_size(&self, central_bytes: u64, comment_len: usize) -> Result<(), ZipStreamError> {
+        let max = self.max_metadata_bytes as u64;
+        if central_bytes > max || comment_len as u64 > max - central_bytes {
+            return Err(ZipStreamError::LimitExceeded {
+                limit: "max_metadata_bytes",
+                max,
+            });
+        }
+        Ok(())
+    }
+}
+
+/// Checks the buffer size for ZIP encoding and streaming sources.
+pub fn validate_chunk_size(chunk_size: usize) -> Result<(), ZipStreamError> {
+    if !(MIN_CHUNK_SIZE..=MAX_CHUNK_SIZE).contains(&chunk_size) {
+        return Err(invalid("chunk_size", "must be between 4096 and 1048576 bytes"));
+    }
+    Ok(())
 }
 
 impl EntryOptions {

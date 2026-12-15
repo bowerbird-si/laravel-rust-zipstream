@@ -24,9 +24,9 @@ use crate::{
     SourceStream, ZipArchiveEncoder, ZipFactory, ZipFile, ZipSizePredictionFailed,
     ZipStreamAdapterError as Error, ZipStreamConfig, ZipStreamError, ZipStreamed, ZipStreaming,
     build_http_headers,
-    output::{Destination, DiskWrite, Sink, local_target},
+    output::{Destination, DiskWrite, Sink, local_target, validate_output_name},
     predict_archive_size, sanitize_directory_name, sanitize_entry_name,
-    sources::file_stream,
+    sources::{file_stream, reject_network_or_device_path},
 };
 
 /// PHP's `STS\ZipStream\Facades\Zip`.
@@ -69,6 +69,8 @@ pub struct ZipBuilder {
     config: ZipStreamConfig,
     factory: Arc<ZipFactory>,
     output_name: String,
+    appended_extension: bool,
+    public_cache: bool,
     comment: String,
     meta: BTreeMap<String, String>,
     names: EntryNameRegistry,
@@ -76,6 +78,8 @@ pub struct ZipBuilder {
     keys: HashSet<String>,
     files: Vec<ZipFile>,
     directories: Vec<String>,
+    central_metadata_bytes: u64,
+    known_payload_bytes: u64,
     cache: Option<Destination>,
     callback: Option<Box<dyn FnOnce(u64) + Send>>,
     final_size: u64,
@@ -89,6 +93,8 @@ impl ZipBuilder {
             config,
             factory: Arc::new(ZipFactory::default()),
             output_name: "download.zip".into(),
+            appended_extension: false,
+            public_cache: false,
             comment: String::new(),
             meta: BTreeMap::new(),
             directory_names: names.clone(),
@@ -96,6 +102,8 @@ impl ZipBuilder {
             keys: HashSet::new(),
             files: Vec::new(),
             directories: Vec::new(),
+            central_metadata_bytes: 0,
+            known_payload_bytes: 0,
             cache: None,
             callback: None,
             final_size: 0,
@@ -111,9 +119,20 @@ impl ZipBuilder {
     /// Sets PHP's `Builder::setName()`, appending `.zip` when needed.
     pub fn set_name(mut self, name: impl Into<String>) -> Self {
         self.output_name = name.into();
-        if !self.output_name.ends_with(".zip") {
+        self.appended_extension = !self.output_name.ends_with(".zip");
+        if self.appended_extension {
             self.output_name.push_str(".zip");
         }
+        self
+    }
+
+    /// Enables PHP's public cache headers for the download response.
+    ///
+    /// ```
+    /// let archive = laravel_rust_zipstream::Zip::create(None).public_cache(true);
+    /// ```
+    pub fn public_cache(mut self, enabled: bool) -> Self {
+        self.public_cache = enabled;
         self
     }
 
@@ -132,7 +151,7 @@ impl ZipBuilder {
 
     /// Queues PHP's `LocalFile`.
     pub fn add_local(self, path: impl Into<PathBuf>, zip_path: Option<String>) -> Result<Self, Error> {
-        let source = LocalSource::new(path, self.config.allowed_roots.clone());
+        let source = LocalSource::new(path, self.config.allowed_roots.clone())?;
         self.add_file(ZipFile::new(Arc::new(source), zip_path)?)
     }
 
@@ -179,18 +198,42 @@ impl ZipBuilder {
     /// Queues a PHP-equivalent `Models\File` with its per-entry options.
     pub fn add_file(mut self, mut file: ZipFile) -> Result<Self, Error> {
         let name = sanitize_entry_name(file.zip_path(), self.config.ascii_filenames)?;
-        match self.names.register(&name)? {
+        let registration = self.names.register(&name)?;
+        let (name, replacement) = match registration {
             NameRegistration::Insert { name, .. } => {
                 self.check_entry_count()?;
-                self.keys.insert(self.key(&name));
-                file.set_zip_path(name);
-                self.files.push(file);
+                (name, None)
             }
-            NameRegistration::Replace { index, name } => {
-                file.set_zip_path(name);
-                self.files[index] = file;
-            }
-            _ => {}
+            NameRegistration::Replace { index, name } => (name, Some(index)),
+            _ => return Ok(self),
+        };
+        let limits = self.config.to_archive_options().limits;
+        limits.validate_entry_comment(file.comment())?;
+        let (old_metadata, old_payload) = replacement.map_or((0, 0), |index| {
+            let old = &self.files[index];
+            (
+                central_record_bytes(old.zip_path(), old.comment()),
+                old.filesize().unwrap_or(0),
+            )
+        });
+        let size = file.filesize().unwrap_or(0);
+        check_queued_size(size, limits.max_entry_size, "max_entry_size")?;
+        let known_payload_bytes =
+            (self.known_payload_bytes - old_payload)
+                .checked_add(size)
+                .ok_or(ZipStreamError::Overflow {
+                    context: "queued uncompressed size",
+                })?;
+        check_queued_size(known_payload_bytes, limits.max_total_size, "max_total_size")?;
+        self.update_metadata(old_metadata, central_record_bytes(&name, file.comment()))?;
+
+        self.known_payload_bytes = known_payload_bytes;
+        self.keys.insert(self.key(&name));
+        file.set_zip_path(name);
+        if let Some(index) = replacement {
+            self.files[index] = file;
+        } else {
+            self.files.push(file);
         }
         Ok(self)
     }
@@ -201,26 +244,52 @@ impl ZipBuilder {
         match self.directory_names.register(&name)? {
             NameRegistration::Insert { name, .. } => {
                 self.check_entry_count()?;
-                self.keys.insert(self.key(&name));
+                self.update_metadata(0, central_record_bytes(&name, ""))?;
                 self.directories.push(name);
             }
-            NameRegistration::Replace { index, name } => self.directories[index] = name,
+            NameRegistration::Replace { index, name } => {
+                let old_metadata = central_record_bytes(&self.directories[index], "");
+                self.update_metadata(old_metadata, central_record_bytes(&name, ""))?;
+                self.directories[index] = name;
+            }
             _ => {}
         }
         Ok(self)
     }
 
-    /// Checks the queue for a ZIP path, corresponding to PHP's `Builder::has()`.
+    /// Checks the file queue for a ZIP path, corresponding to PHP's `Builder::has()`.
     pub fn has(&self, zip_path: &str) -> bool {
-        sanitize_entry_name(zip_path, self.config.ascii_filenames).is_ok_and(|name| {
-            self.keys.contains(&self.key(&name)) || self.keys.contains(&self.key(&format!("{name}/")))
+        sanitize_entry_name(zip_path, self.config.ascii_filenames)
+            .is_ok_and(|name| self.keys.contains(&self.key(&name)))
+    }
+
+    /// Checks PHP's directory queue for a directory path.
+    ///
+    /// ```
+    /// let archive = laravel_rust_zipstream::Zip::create(None).add_directory("reports")?;
+    /// assert!(archive.has_directory("reports/"));
+    /// # Ok::<(), laravel_rust_zipstream::ZipStreamAdapterError>(())
+    /// ```
+    pub fn has_directory(&self, name: &str) -> bool {
+        sanitize_directory_name(name, self.config.ascii_filenames).is_ok_and(|name| {
+            self.directories.iter().any(|directory| {
+                if self.config.case_insensitive_conflicts {
+                    directory.eq_ignore_ascii_case(&name)
+                } else {
+                    directory == &name
+                }
+            })
         })
     }
 
-    /// Sets PHP's `Builder::setComment()`.
-    pub fn set_comment(mut self, comment: impl Into<String>) -> Self {
-        self.comment = comment.into();
-        self
+    /// Sets PHP's `Builder::setComment()` after checking length, content and the metadata budget.
+    pub fn set_comment(mut self, comment: impl Into<String>) -> Result<Self, Error> {
+        let comment = comment.into();
+        let limits = self.config.to_archive_options().limits;
+        limits.validate_archive_comment(&comment)?;
+        limits.check_metadata_size(self.central_metadata_bytes, comment.len())?;
+        self.comment = comment;
+        Ok(self)
     }
 
     /// Returns PHP's `Builder::getComment()`.
@@ -256,8 +325,15 @@ impl ZipBuilder {
     }
 
     /// Computes PHP's `Builder::getFingerprint()` for the queued sources and metadata.
-    pub fn fingerprint(&self) -> Result<String, Error> {
-        let mut fingerprints: Vec<_> = self.files.iter().map(ZipFile::fingerprint).collect();
+    pub async fn fingerprint(&self) -> Result<String, Error> {
+        let mut fingerprints = Vec::with_capacity(self.files.len());
+        for file in &self.files {
+            let size = match file.filesize() {
+                Some(size) => Some(size),
+                None => file.source().calculate_size().await?,
+            };
+            fingerprints.push(file.fingerprint_with_size(size));
+        }
         fingerprints.sort_unstable();
         let mut hash = Md5::new();
         for fingerprint in fingerprints {
@@ -266,7 +342,11 @@ impl ZipBuilder {
         hash.update(self.output_name.as_bytes());
         hash.update(self.comment.as_bytes());
         let mut serialized = format!("a:{}:{{", self.meta.len());
-        for (key, value) in &self.meta {
+        let mut metadata: Vec<_> = self.meta.iter().collect();
+        metadata.sort_unstable_by(|(left_key, left_value), (right_key, right_value)| {
+            left_value.cmp(right_value).then_with(|| left_key.cmp(right_key))
+        });
+        for (key, value) in metadata {
             // PHP converts canonical integer array keys to integers.
             if let Ok(index) = key.parse::<i64>()
                 && index.to_string() == *key
@@ -297,35 +377,45 @@ impl ZipBuilder {
         if !self.can_predict_zip_size() {
             return Ok(None);
         }
-        for file in &mut self.files {
-            if !file.has_known_filesize() {
-                let Some(size) = file.source().calculate_size().await? else {
-                    return Ok(None);
-                };
-                file.set_filesize(size);
-            }
+        let mut resolved = Vec::new();
+        let mut entries = Vec::with_capacity(self.entry_count());
+        for (idx, file) in self.files.iter().enumerate() {
+            let size = match file.filesize() {
+                Some(size) => size,
+                None => {
+                    let Some(size) = file.source().calculate_size().await? else {
+                        return Ok(None);
+                    };
+                    resolved.push((idx, size));
+                    size
+                }
+            };
+            entries.push(PredictedEntry {
+                name: file.zip_path(),
+                options: file.options.clone().exact_size(size),
+                size,
+                directory: false,
+            });
         }
-        let files = self.files.iter().map(|file| PredictedEntry {
-            name: file.zip_path(),
-            options: entry_options(file),
-            size: file.filesize().unwrap_or_default(),
-            directory: false,
-        });
-        let dirs = self.directories.iter().map(|name| PredictedEntry {
+        entries.extend(self.directories.iter().map(|name| PredictedEntry {
             name,
             options: EntryOptions::default(),
             size: 0,
             directory: true,
-        });
-        Ok(Some(predict_archive_size(
-            &self.archive_options(),
-            &files.chain(dirs).collect::<Vec<_>>(),
-        )?))
+        }));
+        let predicted = predict_archive_size(&self.archive_options(), &entries)?;
+        for (idx, size) in resolved {
+            self.files[idx].set_filesize(size);
+            // Prediction already checked for overflow and the total size limit.
+            self.known_payload_bytes += size;
+        }
+        Ok(Some(predicted))
     }
 
     /// Adds PHP's `Builder::cache()` local output tee.
     pub fn cache(mut self, path: impl Into<PathBuf>) -> Result<Self, Error> {
-        let path = local_target(&path.into(), &self.config.allowed_roots)?;
+        let path = path.into();
+        local_target(&path, &self.config.allowed_roots)?;
         self.cache = Some(Destination::Local(path));
         Ok(self)
     }
@@ -345,8 +435,10 @@ impl ZipBuilder {
     /// Writes to a local directory, as in PHP's `Builder::saveTo()`.
     pub async fn save_to(mut self, dir_path: impl AsRef<Path>) -> Result<u64, Error> {
         self.validate_output_name()?;
-        let path = dir_path.as_ref().join(&self.output_name);
-        let predicted = self.predict_for_output().await;
+        let dir_path = dir_path.as_ref();
+        reject_network_or_device_path(&dir_path.to_string_lossy())?;
+        let path = dir_path.join(&self.output_name);
+        let predicted = self.predict_for_output().await?;
         self.run(Destination::Local(path), predicted).await
     }
 
@@ -358,7 +450,7 @@ impl ZipBuilder {
         } else {
             format!("{}/{}", dir_path.trim_end_matches('/'), self.output_name)
         };
-        let predicted = self.predict_for_output().await;
+        let predicted = self.predict_for_output().await?;
         self.run(Destination::Storage(disk, path), predicted).await
     }
 
@@ -367,10 +459,11 @@ impl ZipBuilder {
         self.config
             .validate()
             .map_err(|error| Error::Config(error.to_string()))?;
-        let predicted = self.predict_for_output().await;
+        let predicted = self.predict_for_output().await?;
         let options = HttpHeaderOptions {
             output_name: Some(self.output_name.clone()),
             content_length: predicted,
+            public_cache: self.public_cache,
             ..HttpHeaderOptions::default()
         };
         let headers = build_http_headers(&options)?;
@@ -407,24 +500,48 @@ impl ZipBuilder {
         Ok(())
     }
 
-    fn validate_output_name(&self) -> Result<(), Error> {
-        if self.output_name.contains(['/', '\\']) || sanitize_entry_name(&self.output_name, false).is_err() {
-            return Err(Error::NotWritable);
-        }
+    fn update_metadata(&mut self, old_bytes: u64, new_bytes: u64) -> Result<(), Error> {
+        let size = self.central_metadata_bytes - old_bytes + new_bytes;
+        self.config
+            .to_archive_options()
+            .limits
+            .check_metadata_size(size, self.comment.len())?;
+        self.central_metadata_bytes = size;
         Ok(())
+    }
+
+    fn validate_output_name(&self) -> Result<(), Error> {
+        if self.appended_extension {
+            validate_output_name(self.output_name.trim_end_matches(".zip"))?;
+        }
+        validate_output_name(&self.output_name)
     }
 
     fn archive_options(&self) -> ArchiveOptions {
         self.config.to_archive_options().comment(&self.comment)
     }
 
-    async fn predict_for_output(&mut self) -> Option<u64> {
+    async fn predict_for_output(&mut self) -> Result<Option<u64>, Error> {
         if !self.can_predict_zip_size() {
-            return None;
+            return Ok(None);
         }
         let reason = match self.predict_size().await {
-            Ok(Some(size)) => return Some(size),
+            Ok(Some(size)) => return Ok(Some(size)),
             Ok(None) => "source size is unavailable".into(),
+            Err(
+                error @ (Error::Core(
+                    ZipStreamError::LimitExceeded { .. }
+                    | ZipStreamError::InvalidEntryName { .. }
+                    | ZipStreamError::NotRegularFile
+                    | ZipStreamError::InvalidOption { .. },
+                )
+                | Error::RemoteFetchingDisabled
+                | Error::SsrfBlocked { .. }
+                | Error::PathOutsideAllowedRoots
+                | Error::FilenameMissing
+                | Error::Config(_)
+                | Error::UnsupportedSourceDisk),
+            ) => return Err(error),
             Err(error) => error.to_string(),
         };
         notify(ZipSizePredictionFailed {
@@ -432,7 +549,7 @@ impl ZipBuilder {
             reason,
         })
         .await;
-        None
+        Ok(None)
     }
 
     async fn run(mut self, destination: Destination, predicted_size: Option<u64>) -> Result<u64, Error> {
@@ -486,6 +603,20 @@ impl ZipBuilder {
         let directories = &self.directories;
         encode(options, files, directories, output, cache, predicted)
     }
+}
+
+fn central_record_bytes(name: &str, comment: &str) -> u64 {
+    // The encoder accounts for any additional ZIP64 fields once sizes and offsets are known.
+    (46 + name.len() + comment.len()) as u64
+}
+
+fn check_queued_size(size: u64, max: Option<u64>, limit: &'static str) -> Result<(), Error> {
+    if let Some(max) = max
+        && size > max
+    {
+        return Err(ZipStreamError::LimitExceeded { limit, max }.into());
+    }
+    Ok(())
 }
 
 async fn notify(event: impl Send + Sync + 'static) {
@@ -632,7 +763,7 @@ async fn spool(
     let metadata = sim.finish_entry_with_metadata(&mut ignored)?;
     file.flush().await?;
     file.rewind().await?;
-    Ok((file_stream(file, options.limits.chunk_size), metadata))
+    Ok((file_stream(file, options.limits.chunk_size, None), metadata))
 }
 
 async fn emit(output: &mut Sink, cache: &mut Option<Sink>, bytes: Vec<u8>) -> Result<(), Error> {

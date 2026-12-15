@@ -236,7 +236,7 @@ impl ZipArchiveEncoder {
             Some(self.options.limits.max_entries as u64),
             "max_entries",
         )?;
-        self.options.validate_comment(&options.comment)?;
+        self.options.limits.validate_entry_comment(&options.comment)?;
         let level = options
             .deflate_level
             .unwrap_or(self.options.default_deflate_level);
@@ -287,7 +287,7 @@ impl ZipArchiveEncoder {
         check_limit(size, self.options.limits.max_entry_size, "max_entry_size")?;
         let total = add(self.total_input, size, "uncompressed archive size")?;
         check_limit(total, self.options.limits.max_total_size, "max_total_size")?;
-        if !self.options.enable_zip64 && size > MAX_32 {
+        if !self.options.enable_zip64 && size >= MAX_32 {
             return Err(ZipStreamError::Overflow { context: "ZIP entry" });
         }
         Ok(total)
@@ -302,7 +302,7 @@ impl ZipArchiveEncoder {
             .min(if self.options.enable_zip64 {
                 u64::MAX
             } else {
-                MAX_32
+                MAX_32 - 1
             })
     }
 
@@ -410,7 +410,7 @@ impl ZipArchiveEncoder {
     }
 
     fn check_compressed(&self, size: u64) -> Result<(), ZipStreamError> {
-        if !self.options.enable_zip64 && size > MAX_32 {
+        if !self.options.enable_zip64 && size >= MAX_32 {
             return Err(ZipStreamError::Overflow {
                 context: "compressed entry size",
             });
@@ -568,6 +568,9 @@ impl ZipArchiveEncoder {
             header.central_size(&layout),
             "central directory size",
         )?;
+        self.options
+            .limits
+            .check_metadata_size(size, self.options.comment.len())?;
         if !self.simulating() {
             self.central.push(header.central(&layout, local, meta));
         }
