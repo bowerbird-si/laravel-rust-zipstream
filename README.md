@@ -12,7 +12,7 @@ It streams archives from in-memory bytes, local files, Laravel Storage disks, cu
 
 ```toml
 [dependencies]
-laravel-rust-zipstream = "0.1"
+laravel-rust-zipstream = "0.2"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
@@ -77,7 +77,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-zipstream/blob/main
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-zipstream` | `laravel-rust` 0.3 | 0.3.0 | 0.3.0 | 1.99 |
+| `laravel-rust-zipstream` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
 | `laravel-rust-zipstream-core` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 

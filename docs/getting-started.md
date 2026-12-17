@@ -5,7 +5,7 @@ Install `laravel-rust-zipstream`, register `ZipStreamServiceProvider`, and strea
 ## Prerequisites
 
 - Rust 1.99 or newer (edition 2024).
-- `laravel-rust` 0.3 for the Laravel adapter crate (`laravel-rust-zipstream-core` has no framework dependency).
+- `laravel-rust` 0.4 for the Laravel adapter crate (`laravel-rust-zipstream-core` has no framework dependency).
 
 ## Installation
 
@@ -19,7 +19,7 @@ Or add it to `Cargo.toml`:
 
 ```toml
 [dependencies]
-laravel-rust-zipstream = "0.1"
+laravel-rust-zipstream = "0.2"
 ```
 
 To use the framework-free ZIP/ZIP64 streaming engine without Laravel for Rust, depend on `laravel-rust-zipstream-core` instead.
