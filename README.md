@@ -1,7 +1,7 @@
 # laravel-rust-zipstream
 
 <!-- kit:badges -->
-[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-zipstream/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-zipstream/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-zipstream?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-zipstream) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-zipstream?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-zipstream) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2050%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE)
+[![CI](https://img.shields.io/github/actions/workflow/status/bowerbird-si/laravel-rust-zipstream/ci.yml?branch=main&style=flat&logo=githubactions&logoColor=white&label=CI)](https://github.com/bowerbird-si/laravel-rust-zipstream/actions/workflows/ci.yml) [![status: alpha](https://img.shields.io/badge/status-alpha-orange?style=flat)](#status-and-licence) [![crates.io](https://img.shields.io/crates/v/laravel-rust-zipstream?style=flat&logo=rust&label=crates.io)](https://crates.io/crates/laravel-rust-zipstream) [![docs.rs](https://img.shields.io/docsrs/laravel-rust-zipstream?style=flat&logo=docsdotrs&label=docs.rs)](https://docs.rs/laravel-rust-zipstream) [![PHP parity: full](https://img.shields.io/badge/parity-full%20%C2%B7%2050%20fixtures-brightgreen?style=flat&logo=php)](#php-parity) [![MSRV 1.99](https://img.shields.io/badge/MSRV-1.99-blue?style=flat&logo=rust)](#compatibility) [![Licence: MIT](https://img.shields.io/badge/licence-MIT-blue?style=flat)](LICENSE) [![Discord](https://img.shields.io/badge/community-Discord-5865F2?style=flat&logo=discord)](https://bowerbird.si/community)
 <!-- /kit:badges -->
 
 Rust port of [`stechstudio/laravel-zipstream`](https://github.com/stechstudio/laravel-zipstream) and [`maennchen/zipstream-php`](https://github.com/maennchen/ZipStream-PHP): streaming ZIP and ZIP64 archive downloads for Laravel for Rust.
@@ -12,7 +12,7 @@ It streams archives from in-memory bytes, local files, Laravel Storage disks, cu
 
 ```toml
 [dependencies]
-laravel-rust-zipstream = "0.2"
+laravel-rust-zipstream = "0.3"
 tempfile = "3"
 tokio = { version = "1", features = ["macros", "rt-multi-thread"] }
 ```
@@ -77,7 +77,7 @@ See the [guide](https://github.com/bowerbird-si/laravel-rust-zipstream/blob/main
 <!-- kit:compatibility -->
 | Crate | Framework | Lowest supported | Latest tested | MSRV |
 | --- | --- | --- | --- | --- |
-| `laravel-rust-zipstream` | `laravel-rust` 0.4 | 0.4.0 | 0.4.0 | 1.99 |
+| `laravel-rust-zipstream` | `laravel-rust` 0.5 | 0.5.0 | 0.5.0 | 1.99 |
 | `laravel-rust-zipstream-core` | none | — | — | 1.99 |
 <!-- /kit:compatibility -->
 

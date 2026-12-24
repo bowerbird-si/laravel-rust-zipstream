@@ -6,6 +6,43 @@ versioning rules: while the version is `0.x`, a minor release may break, a patch
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-24
+
+Requires `laravel-rust` 0.5 (was 0.4).
+
+### Changed
+
+- **Breaking:** requires `laravel-rust` 0.5 (was 0.4).
+
+### Added
+
+- A Discord community badge, a "Questions and help" contact in the issue chooser and `SUPPORT.md`.
+- `LICENSES/MIT.txt` at the root and in the core crate: the licence file of `maennchen/zipstream-php` 3.2.2, the second upstream in `NOTICE`, which the package kit's `oss-check` requires.
+
+### Fixed
+
+- The install lines and requirement lines in `README.md` and the guides name the current versions.
+
+### Migration from 0.2
+
+Update your dependencies in `Cargo.toml`.
+
+Before:
+
+```toml
+[dependencies]
+laravel-rust-zipstream = "0.2"
+```
+
+After:
+
+```toml
+[dependencies]
+laravel-rust-zipstream = "0.3"
+```
+
+If you use only `laravel-rust-zipstream-core`, update it to `"0.3"`. The core crate remains independent of Laravel.
+
 ## [0.2.0] - 2026-12-17
 
 Requires `laravel-rust` 0.4 (was 0.3).

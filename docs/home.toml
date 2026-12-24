@@ -1,6 +1,6 @@
 tagline = "Rust port of stechstudio/laravel-zipstream and maennchen/zipstream-php: streaming ZIP and ZIP64 archive downloads."
 lead = "Streams ZIP and ZIP64 archives in bounded memory from raw bytes, local files, Laravel Storage disks, custom sources, and opt-in SSRF-guarded remote URLs, with upfront Content-Length prediction for stored archives. Verified against 50 PHP-generated fixtures."
-install = "cargo add laravel-rust-zipstream@0.1"
+install = "cargo add laravel-rust-zipstream@0.3"
 
 [[feature]]
 title = "Streaming ZIP and ZIP64"
